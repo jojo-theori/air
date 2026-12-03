@@ -620,13 +620,14 @@ function photoLayers(f) {
   const hide = (id, rects) => `<mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#FFF"/><g clip-path="url(#${kid})"><g transform="${tf}" fill="#000">${rects}</g></g></mask>`;
   const masks = `<clipPath id="${kid}"><rect x="-60" y="${KEPT_TOP}" width="${PASS.W + 120}" height="${PASS.H}"/></clipPath>` +
     hide(mf, '<rect x="5.1" y="-5" width="12" height="80"/><rect x="-17" y="-5" width="10.9" height="80"/><rect x="-17" y="53.4" width="11.5" height="20"/><rect x="5.5" y="53.4" width="11.5" height="20"/><rect x="-5.5" y="57.8" width="11" height="16"/>') +
-    hide(mb, '<rect x="-6.1" y="-5" width="11.2" height="58.4"/>');
-  const wire = m => `<g mask="url(#${m})"><g transform="${tf}" filter="url(#${cid})"><path d="${CLIP_PATH}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="${CLIP_PATH}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
+    hide(mb, '<rect x="-6.1" y="-5" width="11.2" height="60.6"/>');
+  // 그림자는 가린 뒤에 드리운다. 먼저 드리우고 가리면 가림 칸의 네모난 경계가 그림자에 그대로 찍혀 보인다
+  const wire = m => `<g filter="url(#${cid})"><g mask="url(#${m})"><g transform="${tf}"><path d="${CLIP_PATH}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${CLIP_PATH}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>`;
   const front = x => `<g class="front" transform="${M}">${x}</g>`, back = x => `<g class="backside" visibility="hidden" transform="${M}">${x}</g>`;
   return {
     defs: `<defs><filter id="${sid}" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0F1115" flood-opacity=".2"/></filter>` +
-      `<filter id="${cid}" x="-60%" y="-20%" width="220%" height="150%"><feDropShadow dx="0.5" dy="1.2" stdDeviation=".9" flood-color="#0F1115" flood-opacity=".35"/></filter>${masks}</defs>`,
+      `<filter id="${cid}" x="-60%" y="-30%" width="220%" height="170%"><feDropShadow dx="0.5" dy="1.2" stdDeviation=".9" flood-color="#0F1115" flood-opacity=".35"/></filter>${masks}</defs>`,
     // 조각 아래에 깔리는 것들
     under: front(`<g class="photo"><rect transform="${at}" ${rect} fill="#F6F5F2" filter="url(#${sid})"/></g>`),
     // 조각 위에 얹히는 것들
