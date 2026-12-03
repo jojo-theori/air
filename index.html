@@ -81,6 +81,8 @@
     .tabs { margin-bottom: 20px; }
     input, .field { height: 44px; font-size: 16px; line-height: 22px; }
   }
+  /* 위 막대에 보일 것이 없으면 자리도 차지하지 않는다 */
+  .topbar:not(:has(> :not([hidden]))) { display: none; }
 
   form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
   .full { grid-column: 1 / -1; }
@@ -290,11 +292,11 @@
   /* 꾹 눌러 든 카드: 그림자는 그대로 두고, 살짝 작아지며 조금 어두워진다. 들 때와 놓을 때 부드럽게 바뀐다 */
   #grid figure, #wall figure { transition: scale .32s cubic-bezier(.25, 1, .35, 1), filter .32s ease; }
   #grid figure.lifted, #wall figure.lifted { z-index: 300 !important; position: relative; pointer-events: none; scale: .95; filter: brightness(.9); }
-  #grid figure { flex: none; width: 343px; margin: 0 -10px; scroll-snap-align: center; cursor: pointer; transform-style: preserve-3d; }
-  #grid svg { display: block; width: 343px; height: auto; pointer-events: none; transition: transform .2s ease-out; will-change: transform; }
+  #grid figure { flex: none; width: calc(343px * var(--fit, 1)); margin: 0 -10px; scroll-snap-align: center; cursor: pointer; transform-style: preserve-3d; }
+  #grid svg { display: block; width: 100%; height: auto; pointer-events: none; transition: transform .2s ease-out; will-change: transform; }
   /* 버튼 줄은 가운데 카드의 것이다. 카드와 폭을 맞추고, 카드가 움직이는 동안에는 사라졌다가 멈추면 다시 나타난다 */
   /* 캐러셀이 기울 자리를 위아래로 넓게 잡아 버튼 줄과 겹치므로, 버튼 줄을 그 위에 올려 눌리게 한다 */
-  #ticketActions, .cardbar { position: relative; z-index: 2; width: 343px; max-width: 100%; margin: 0 auto; transition: opacity .22s ease, transform .22s ease; }
+  #ticketActions, .cardbar { position: relative; z-index: 2; width: calc(343px * var(--fit, 1)); max-width: 100%; margin: 0 auto; transition: opacity .22s ease, transform .22s ease; }
   #ticketActions { flex-wrap: nowrap; gap: 8px; }
   .cardbar { display: flex; justify-content: center; margin-top: 20px; margin-bottom: -14px; }
   .cardbar .mini { height: 40px; padding: 0 16px 0 13px; border-radius: 20px; font-size: 14px; }
@@ -335,6 +337,10 @@
   /* 비행 중 창 밑에 놓인 티켓 조각은 포인터를 따라 기울고 누르면 돈다. 원근의 중심은 그 조각의 가운데다 */
   #simPreview .half.top { will-change: transform; }
   /* 큰 창 아래에 남은 조각이 놓일 자리까지 아래로 여유를 둔다 */
+  /* 아래 바깥 여백이 구역 밖으로 새어 나가지 않게 한다(새어 나가면 구역 높이가 줄지 않아 스크롤이 생긴다) */
+  #view-sim { display: flow-root; }
+  #view-sim[hidden] { display: none; }
+  #simPreview { scale: var(--simfit, 1); transform-origin: 50% 0; margin-bottom: calc((var(--simfit, 1) - 1) * var(--simh, 0px)); }
   #simPreview .art { perspective: 1100px; perspective-origin: 50% 462px; --drop: 378px; margin-bottom: 135px; }
   .tearbox .pane { position: absolute; left: 50%; margin-left: -550px; top: -40px; width: 1100px; height: 500px; max-width: none; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
   /* 창은 티켓이 뜯겨 비켜난 뒤에만 보인다. 그 전에는 불 끈 기내에서 창 둘레 빛이 티켓 옆으로 새어 보인다 */
@@ -538,6 +544,29 @@
   .credit a:hover { color: var(--text); }
   body.dark .credit { color: rgba(255, 255, 255, .35); }
   .error { flex: 1; padding: 80px 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--muted); }
+  /* 내 티켓(캐러셀·격자) 맨 위의 이름: 맥 시스템 서체, 좁은 자간 */
+  .brand { display: flex; justify-content: center; align-items: center; gap: 12px; max-width: 760px; margin: -36px auto 22px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; font-size: 38px; line-height: 44px; font-weight: 700; letter-spacing: -0.055em; color: var(--text); }
+  .brand .mark { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--text); color: #FFFFFF; }
+  body.dark .brand .mark { background: #FFFFFF; color: #17191C; }
+  #panelLook .half { min-width: 0; }
+  /* 휴대폰: 화면 하나에 다 들어오도록 위 여백과 꾸미기 항목을 줄인다(스크롤이 생기지 않게) */
+  @media (max-width: 600px) {
+    .page { padding: max(14px, env(safe-area-inset-top)) 16px 118px; }
+    .look { padding: 2px 0 0; }
+    .look svg { width: 168px; height: auto; }
+    .swatches { flex-wrap: nowrap; justify-content: space-between; gap: 0; padding: 4px 5px; }
+    .swatches button { width: 32px; height: 32px; }
+    .opts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+    .opts::-webkit-scrollbar { display: none; }
+    .opts .chip { flex: none; }
+    .brand { margin: 0 0 16px; font-size: 32px; line-height: 38px; }
+    .brand .mark { width: 38px; height: 38px; border-radius: 11px; }
+    .sub { row-gap: 12px; }
+  }
+  @media (max-width: 600px) and (max-height: 760px) {
+    .look svg { width: 120px; }
+    .brand { margin-bottom: 12px; }
+  }
 </style>
 </head>
 <body class="booting">
@@ -619,13 +648,6 @@
         <div class="opts" id="pattern"></div>
       </div>
       <div class="full">
-        <div class="label">광택</div>
-        <div class="seg" id="gloss">
-          <button type="button" data-gloss="0">무광</button>
-          <button type="button" data-gloss="1">유광</button>
-        </div>
-      </div>
-      <div class="full">
         <div class="label">모서리</div>
         <div class="seg" id="corner"></div>
       </div>
@@ -633,7 +655,14 @@
         <div class="label">서체</div>
         <div class="opts" id="font"></div>
       </div>
-      <div class="full">
+      <div class="half">
+        <div class="label">광택</div>
+        <div class="seg" id="gloss">
+          <button type="button" data-gloss="0">무광</button>
+          <button type="button" data-gloss="1">유광</button>
+        </div>
+      </div>
+      <div class="half">
         <div class="label">서체를 쓰는 곳</div>
         <div class="seg" id="fontScope">
           <button type="button" data-scope="title">공항 코드만</button>
@@ -647,6 +676,7 @@
   </section>
 
   <section id="view-tickets" hidden>
+    <h1 class="brand"><span class="mark" aria-hidden="true"><svg width="26" height="26" viewBox="-12 -12 24 24"><path transform="translate(1.3 -1.3) rotate(-45) scale(1.05)" fill="currentColor" d="M11,0 C11,-1.2 9,-1.8 7,-1.8 L2,-1.8 L-3,-9 L-5.5,-9 L-2.5,-1.8 L-7,-1.8 L-9,-4.5 L-10.8,-4.5 L-9.6,0 L-10.8,4.5 L-9,4.5 L-7,1.8 L-2.5,1.8 L-5.5,9 L-3,9 L2,1.8 L7,1.8 C9,1.8 11,1.2 11,0 Z"/></svg></span>Airchive</h1>
     <div class="cardbar" id="ticketTop"></div>
     <div id="grid"></div>
     <div id="wall" hidden></div>
@@ -841,7 +871,7 @@ function layoutCarousel() {
   let near = null, gap = Infinity;
   for (const fig of grid.children) {
     // 카드 사이 거리는 323. 기울고 작아진 폭을 합쳐도 이보다 좁아서, 넘기는 동안 카드끼리 겹치지 않는다
-    const d = (fig.offsetLeft + fig.offsetWidth / 2 - mid) / 323, a = Math.abs(d) < 0.02 ? 0 : Math.max(-2.6, Math.min(2.6, d)), far = Math.min(Math.abs(a), 2.2);
+    const d = (fig.offsetLeft + fig.offsetWidth / 2 - mid) / (fig.offsetWidth - 20), a = Math.abs(d) < 0.02 ? 0 : Math.max(-2.6, Math.min(2.6, d)), far = Math.min(Math.abs(a), 2.2);
     // 기울기와 축소는 그림에만 준다. 스냅 대상인 칸까지 변형하면 스냅 위치가 넘기는 동안 흔들려, 멈출 때 지나쳤다가 돌아온다
     const svg = fig.firstElementChild;
     if (svg && drag?.fig === fig) { svg.style.rotate = ''; svg.style.scale = '1'; svg.style.opacity = '1'; continue; }
@@ -865,7 +895,7 @@ function closeGap(fig, ms) {
   const follow = () => { if (!live) return; layoutCarousel(); requestAnimationFrame(follow); };
   requestAnimationFrame(follow);
   const done = () => { live = false; grid.style.scrollSnapType = ''; };
-  return fig.animate([{ width: '343px', marginLeft: '-10px', marginRight: '-10px' }, { width: '0px', marginLeft: '0px', marginRight: '0px' }],
+  return fig.animate([{ width: `${fig.offsetWidth}px`, marginLeft: '-10px', marginRight: '-10px' }, { width: '0px', marginLeft: '0px', marginRight: '0px' }],
     { duration: ms, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' }).finished.then(done, done);
 }
 function renderTicketActions() {
@@ -946,14 +976,6 @@ const tiltCss = (svg, px, py) => {
   const s = isFlipped(svg) ? 1 : -1;
   return `matrix3d(1,0,0,0,0,1,0,0,0,0,1,${(s / 900).toFixed(6)},0,0,0,1) rotateY(${(px * 14).toFixed(1)}deg) rotateX(${(s * py * 10).toFixed(1)}deg)`;
 };
-// 기울기 값(-1~1)으로 바로 기울인다. 모바일에서 기기의 기울기(자이로)를 따를 때 쓴다
-const tiltBy = (px, py) => {
-  if (!tilting()) return untilt();
-  for (const fig of grid.children) {
-    const svg = fig.firstElementChild; if (!svg) continue;
-    svg.style.transform = fig.dataset.id === carId ? tiltCss(svg, px, py) : '';
-  }
-};
 const untilt = () => { for (const fig of grid.children) if (fig.firstElementChild) fig.firstElementChild.style.transform = ''; };
 // 비행 중 창 밑에 놓인 티켓 조각은 포인터를 바라본다. 포인터가 움직이면 목표 각도만 바꾸고, 실제 각도는 매 프레임 목표를 향해 조금씩 따라간다.
 // CSS 전환에 맡기지 않고 직접 그려 넣어서, 포인터가 계속 움직여도 끊기거나 늦지 않는다
@@ -1031,28 +1053,7 @@ window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { t
 const relax = () => { untilt(); gaze.tx = gaze.ty = 0; };
 document.documentElement.addEventListener('pointerleave', relax);
 for (const type of ['blur', 'touchend', 'touchcancel']) window.addEventListener(type, relax);
-window.addEventListener('touchmove', e => { const t = e.touches[0]; if (t && !gyro.on) { tiltTo(t.clientX, t.clientY, t.target); tiltSim(t.clientX, t.clientY, t.target); } }, { passive: true });
-// 모바일: 손가락 대신 기기의 기울기(자이로)를 따라 카드가 기운다. 기기를 어떤 자세로 들고 있든 그 자세를 바로 선 상태로 보도록
-// 기준 자세를 천천히 지금 자세 쪽으로 옮겨 간다. 그래서 기울인 채로 두면 카드도 천천히 바로 선다.
-// iOS는 처음 화면을 눌렀을 때 기울기 사용을 허락받는다. 허락하지 않으면 지금처럼 손가락을 따른다
-const gyro = { on: false, b0: null, g0: null, asked: false };
-const clamp1 = v => Math.max(-1, Math.min(1, v));
-window.addEventListener('deviceorientation', e => {
-  if (e.beta == null || e.gamma == null || !matchMedia('(pointer: coarse)').matches) return;
-  // 화면이 가로로 돌아가 있으면 축을 바꿔 읽는다
-  const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
-  let b = e.beta, g = e.gamma;
-  if (ang === 90) [b, g] = [-g, b]; else if (ang === 270) [b, g] = [g, -b]; else if (ang === 180) [b, g] = [-b, -g];
-  if (gyro.b0 === null) { gyro.b0 = b; gyro.g0 = g; }
-  gyro.on = true; gyro.b0 += (b - gyro.b0) * 0.015; gyro.g0 += (g - gyro.g0) * 0.015;
-  const px = clamp1((g - gyro.g0) / 18), py = clamp1(-(b - gyro.b0) / 18);
-  if (!drag) tiltBy(px, py);
-  if (view === 'sim' && simStage === 'fly') { gaze.tx = px * 22; gaze.ty = -py * 16; if (!gaze.on) { gaze.on = true; requestAnimationFrame(gazeStep); } }
-});
-window.addEventListener('touchend', () => {
-  if (gyro.asked || typeof DeviceOrientationEvent?.requestPermission !== 'function') return;
-  gyro.asked = true; DeviceOrientationEvent.requestPermission().catch(() => {});
-});
+window.addEventListener('touchmove', e => { const t = e.touches[0]; if (t) { tiltTo(t.clientX, t.clientY, t.target); tiltSim(t.clientX, t.clientY, t.target); } }, { passive: true });
 // 한 장씩 보기와 격자 사이를 오갈 때, 가운데 티켓이 제자리에서 다음 자리로 날아가 이어진다
 const cardOf = id => (listMode === 'grid' ? $('wall') : grid).querySelector(`figure[data-id="${id}"] svg`);
 // 날려 보낼 카드 모습: 기울기·크기 같은 화면 효과는 떼고, 뒤집혀 있으면 뒷면이 보이는 모습 그대로 둔다
@@ -1239,7 +1240,24 @@ window.addEventListener('keydown', e => {
   const n = flights.findIndex(f => f.id === carId) + step;
   if (flights[n]) { e.preventDefault(); centerOn(flights[n].id, true); }
 });
-window.addEventListener('resize', () => { if (view === 'tickets') { centerOn(carId, false); layoutCarousel(); } });
+// 짧은 화면(휴대폰 브라우저)에서는 티켓을 줄여 스크롤 없이 한 화면에 들어오게 한다.
+// 티켓을 뺀 나머지 높이를 재고, 남는 높이에 맞춰 줄일 비율을 정한다(70%까지)
+function fitScreen() {
+  const root = document.documentElement.style, page = document.querySelector('.page'), phone = matchMedia('(max-width: 600px)').matches;
+  const ratio = (h, rest) => (phone ? Math.max(0.7, Math.min(1, (innerHeight - rest - 8) / h)) : 1).toFixed(3);
+  if (view === 'tickets' && listMode === 'carousel' && grid.firstElementChild) {
+    const fig = grid.firstElementChild, f = ratio(430, page.offsetHeight - fig.offsetHeight);
+    if (f !== root.getPropertyValue('--fit')) { root.setProperty('--fit', f); centerOn(carId, false); layoutCarousel(); }
+  }
+  if (view === 'sim') {
+    // 줄인 뒤의 높이로 한 번 더 재어 맞춘다(여백 일부가 비율을 따라가므로)
+    for (let k = 0; k < 2; k++) {
+      const sp = $('simPreview'), h = sp.offsetHeight, cur = +(root.getPropertyValue('--simfit') || 1), bottom = Math.max(page.offsetHeight, $('view-sim').getBoundingClientRect().bottom + scrollY), f = ratio(h, bottom - h * cur);
+      root.setProperty('--simh', `${h}px`); if (f !== root.getPropertyValue('--simfit')) root.setProperty('--simfit', f);
+    }
+  }
+}
+window.addEventListener('resize', () => { if (view === 'tickets') { centerOn(carId, false); layoutCarousel(); } fitScreen(); });
 
 /* 시뮬레이터 */
 
@@ -1445,6 +1463,8 @@ function flyCard(r0, r1, a, b, spin) {
 /* 인쇄: 저장한 티켓이 발권구에서 통째로 나와 캐러셀의 제자리로 간다 */
 let issuing = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// 나오는 종이를 실제로 그려진 발권구(아일랜드)의 가운데 선에 맞춘다. 모바일 브라우저에서는 고정 위치가 CSS에 적은 값과 어긋나기도 해서, 화면에서 재어 맞춘다
+const alignToSlot = el => { const r = island.getBoundingClientRect(); if (!r.height) return; el.style.top = `${(r.top + r.height / 2).toFixed(1)}px`; el.style.left = `${(r.left + r.width / 2).toFixed(1)}px`; };
 async function printTicket(id) {
   const f = flights.find(x => x.id === id), fig = grid.querySelector(`figure[data-id="${id}"]`);
   if (!f || !fig || issuing || reducedMotion()) return;
@@ -1460,6 +1480,7 @@ async function printTicket(id) {
     // 아일랜드가 발권구처럼 넓어진다. 웹에서는 아무것도 없던 자리에서 선이 양옆으로 자라난다
     island.dataset.state = 'slot';
     await wait(APP ? 450 : 560);
+    alignToSlot(paper);
     // 발권구 가운데에서 종이가 미끄러져 나온다
     await sheet.animate([{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], { duration: 1300, easing: 'cubic-bezier(.25, .8, .3, 1)' }).finished;
     sheet.style.transform = 'none';
@@ -1533,6 +1554,7 @@ function render() {
   else renderSim();
   // 시뮬레이터를 떠나면 티켓 그림을 통째로 비운다. 뜯긴 상태가 남아 있으면 다음에 체크인할 때 다시 붙는 모습부터 보인다
   if (view !== 'sim' && $('simPreview').firstChild) { $('simPreview').innerHTML = ''; delete $('simPreview').dataset.key; gaze.x = gaze.y = gaze.tx = gaze.ty = 0; }
+  fitScreen();
   if (view !== 'sim') { document.querySelector('.dock').classList.remove('pre'); $('cabin').classList.remove('on'); document.body.classList.remove('dark'); Cabin.noise(false); }
   renderIsland();
 }
@@ -1558,7 +1580,7 @@ function setView(v, animate = true) {
   if (new Set([from, v]).size === 2 && [from, v].every(w => w === 'tickets' || w === 'make')) {
     const turn = ++viewTurn, ease = 'cubic-bezier(.2, .8, .2, 1)';
     const dockBtns = () => [...document.querySelectorAll('.dock button')].filter(b => !b.hidden && !b.classList.contains('away') && b.offsetParent);
-    const outEls = from === 'make' ? [$('form')] : [...grid.children].map(f => f.firstElementChild || f).concat($('ticketActions'), $('ticketTop'), $('wall'));
+    const outEls = from === 'make' ? [$('form')] : [...grid.children].map(f => f.firstElementChild || f).concat($('ticketActions'), $('ticketTop'), $('wall'), document.querySelector('.brand'));
     const sc = el => parseFloat(getComputedStyle(el).scale) || 1; // 캐러셀 옆 카드는 이미 작게 놓여 있으므로 제 크기에서 더 작아진다
     const outs = outEls.filter(Boolean).map(el => el.animate([{}, from === 'make' ? { opacity: 0, translate: '0 10px' } : { opacity: 0, scale: sc(el) * .92 }], { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }));
     for (const b of dockBtns()) outs.push(b.animate([{}, { opacity: 0, scale: .8 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }));
@@ -1574,7 +1596,7 @@ function setView(v, animate = true) {
         // 가운데 카드는 살짝 작았다가 제 크기로, 옆 카드와 나머지는 뒤따라 나타난다. 끝값을 비워 제 기울기와 농도로 돌아가게 한다
         const mid = grid.querySelector(`figure[data-id="${carId}"]`);
         for (const fig of grid.children) { const el = fig.firstElementChild || fig; el.animate([{ opacity: 0, scale: sc(el) * .92 }, {}], { duration: 420, delay: fig === mid ? 0 : 70, easing: ease, fill: 'backwards' }); }
-        for (const el of [$('ticketActions'), $('ticketTop'), $('wall')]) el?.animate([{ opacity: 0 }, {}], { duration: 360, delay: 90, easing: ease, fill: 'backwards' });
+        for (const el of [$('ticketActions'), $('ticketTop'), $('wall'), document.querySelector('.brand')]) el?.animate([{ opacity: 0 }, {}], { duration: 360, delay: 90, easing: ease, fill: 'backwards' });
       }
       for (const b of dockBtns()) b.animate([{ opacity: 0, scale: .7 }, {}], { duration: 420, delay: 40, easing: 'cubic-bezier(.3, 1.35, .5, 1)', fill: 'backwards' });
     });
@@ -1606,7 +1628,7 @@ function setView(v, animate = true) {
     }
     // 티켓 말고 나머지는 뒤따라 나타난다
     const rest = v === 'make' ? [$('form')] : v === 'sim' ? [$('tearHint')]
-      : [...grid.children].filter(f => !flies || f.dataset.id !== id).map(f => f.firstElementChild || f).concat($('ticketActions'), $('ticketTop'), $('wall'));
+      : [...grid.children].filter(f => !flies || f.dataset.id !== id).map(f => f.firstElementChild || f).concat($('ticketActions'), $('ticketTop'), $('wall'), document.querySelector('.brand'));
     // 캐러셀의 옆 카드는 저마다 기울기와 농도가 있으므로, 끝값을 비워 두어 제 값으로 돌아가게 한다
     for (const el of rest) el.animate(v === 'tickets' ? [{ opacity: 0 }, {}] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 80, easing: ease, fill: 'backwards' });
     return;
@@ -1622,10 +1644,11 @@ function setView(v, animate = true) {
 {
   const place = el => {
     el.classList.remove('up');
-    const r = el.getBoundingClientRect(), anchor = el.parentElement.getBoundingClientRect();
+    // 열리는 순간에는 작게 줄어든 채로 시작하므로, 줄기 전의 실제 높이(offsetHeight)로 잰다
+    const h = el.offsetHeight, anchor = el.parentElement.getBoundingClientRect();
     const dock = [...document.querySelectorAll('.dock button')].filter(b => !b.hidden && b.offsetParent).reduce((t, b) => Math.min(t, b.getBoundingClientRect().top), innerHeight);
     const below = dock - 10 - anchor.bottom, above = anchor.top - 10;
-    if (r.height + 6 > below && above > below) el.classList.add('up');
+    if (h + 6 > below && above > below) el.classList.add('up');
   };
   new MutationObserver(list => { for (const m of list) if (!m.target.hidden && m.target.matches('.menu, .dpop')) place(m.target); })
     .observe(document.getElementById('form'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -2096,6 +2119,7 @@ async function printPhoto(f, place, url) {
     ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
     island.dataset.state = 'slot';
     await wait(APP ? 450 : 560);
+    alignToSlot(box);
     await sheet.animate([{ transform: 'translateY(calc(-100% - 4px))' }, { transform: 'translateY(0)' }], { duration: 1400, easing: 'cubic-bezier(.25, .8, .3, 1)' }).finished;
     sheet.style.transform = 'none'; box.style.overflow = 'visible';
     island.dataset.state = 'idle';
