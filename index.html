@@ -138,6 +138,11 @@
   /* 드롭다운(공항·비행시간 목록, 달력, 시간 휠)이 열릴 때: 칸 쪽에서 살짝 내려오며 커진다 */
   .menu, .dpop { transform-origin: 24px 0; transition: opacity .16s ease-out, scale .26s cubic-bezier(.2, .9, .3, 1.12), translate .26s cubic-bezier(.2, .8, .2, 1); }
   @starting-style { .menu, .dpop { opacity: 0; scale: .94; translate: 0 -6px; } }
+  /* 아래에 자리가 없으면(아래 버튼 줄에 닿으면) 칸 위로 열린다 */
+  .menu.up, .dpop.up { top: auto; bottom: calc(100% + 6px); transform-origin: 24px 100%; }
+  @starting-style { .menu.up, .dpop.up { translate: 0 6px; } }
+  /* 드롭다운이 열려 있는 동안에는 화면이 아래 버튼 줄보다 앞으로 나온다 */
+  .page:has(.menu:not([hidden]), .dpop:not([hidden])) { z-index: 30; }
   .dpop.time .wheels { margin-top: 0; }
   .dhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .dhead span { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--text); }
@@ -163,6 +168,9 @@
   .wheel div:first-child { margin-top: 36px; }
   .wheel div:last-child { margin-bottom: 36px; }
   .hint { margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  /* 공항 이름은 칸 안의 오른쪽에 함께 적는다 */
+  .picker > .hint { position: absolute; top: 0; right: 12px; max-width: 58%; margin: 0; font-size: 13px; line-height: 38px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .picker:has(> .hint:not(:empty)) > input { padding-right: calc(58% + 16px); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
   /* 세그먼트도 다른 버튼처럼 끝까지 둥근 알약 모양으로 맞춘다 */
@@ -560,13 +568,11 @@
 
       <div>
         <label for="fromCode" class="req">출발 공항</label>
-        <div class="picker"><input id="fromCode" class="code" maxlength="20" placeholder="ICN, 서울" autocapitalize="characters" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="fromMenu"><div class="menu" id="fromMenu" role="listbox" hidden></div></div>
-        <div class="hint" id="fromHint"></div>
+        <div class="picker"><input id="fromCode" class="code" maxlength="20" placeholder="ICN, 서울" autocapitalize="characters" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="fromMenu"><span class="hint" id="fromHint" aria-hidden="true"></span><div class="menu" id="fromMenu" role="listbox" hidden></div></div>
       </div>
       <div>
         <label for="toCode" class="req">도착 공항</label>
-        <div class="picker"><input id="toCode" class="code" maxlength="20" placeholder="JFK, 뉴욕" autocapitalize="characters" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="toMenu"><div class="menu" id="toMenu" role="listbox" hidden></div></div>
-        <div class="hint" id="toHint"></div>
+        <div class="picker"><input id="toCode" class="code" maxlength="20" placeholder="JFK, 뉴욕" autocapitalize="characters" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="toMenu"><span class="hint" id="toHint" aria-hidden="true"></span><div class="menu" id="toMenu" role="listbox" hidden></div></div>
       </div>
 
       <div class="full pair" id="fromCustom" hidden>
@@ -1605,6 +1611,18 @@ function setView(v, animate = true) {
     $('view-' + v).animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   });
 }
+// 드롭다운이 열릴 때마다 아래 버튼 줄과 겹치는지 보고, 겹치면 위쪽이 더 넓을 때 위로 연다
+{
+  const place = el => {
+    el.classList.remove('up');
+    const r = el.getBoundingClientRect(), anchor = el.parentElement.getBoundingClientRect();
+    const dock = [...document.querySelectorAll('.dock button')].filter(b => !b.hidden && b.offsetParent).reduce((t, b) => Math.min(t, b.getBoundingClientRect().top), innerHeight);
+    const below = dock - 10 - anchor.bottom, above = anchor.top - 10;
+    if (r.height + 6 > below && above > below) el.classList.add('up');
+  };
+  new MutationObserver(list => { for (const m of list) if (!m.target.hidden && m.target.matches('.menu, .dpop')) place(m.target); })
+    .observe(document.getElementById('form'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+}
 function refresh(full) {
   if (full) fillForm();
   render(); persist();
@@ -1812,8 +1830,8 @@ $('form').addEventListener('compositionend', e => e.target.dispatchEvent(new Eve
 $('mode').addEventListener('click', e => {
   const m = e.target.closest('button')?.dataset.mode; if (!m) return;
   const f = current();
-  if (m === 'arr' && !f.arr) {
-    // 지금 비행시간으로 계산한 도착 일시를 채워 둔다
+  // 넘어가는 쪽은 늘 지금 입력한 값에 맞춰 둔다. 비행시간 → 도착 일시, 도착 일시 → 비행시간
+  if (m === 'arr' && f.mode === 'dur') {
     try { const { arr } = compute({ ...f, mode: 'dur' }); const p = parts(arr, f.to.tz); f.arr = `${p.y}-${pad(p.m)}-${pad(p.d)}T${hm(p)}`; } catch {}
   }
   if (m === 'dur' && f.mode === 'arr') {
