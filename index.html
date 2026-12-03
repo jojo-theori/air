@@ -1250,8 +1250,9 @@ let simId = store.get('flights.sim', null);
 const simFlight = () => { const f = flights.find(x => x.id === simId); if (!f) return null; try { compute(f); return f; } catch { return null; } };
 // 재생 속도: 실제 시간의 몇 배로 흐르는지. 1이면 실시간
 const SPEEDS = [1, 2, 4, 8, 16];
-let speed = store.get('flights.speed', 1);
-if (!SPEEDS.includes(speed)) speed = 1;
+// 배속은 기억하지 않는다. 탑승할 때마다 1×로 시작해서, 지난번 고속 재생으로 잘못 시작하는 일이 없게 한다
+let speed = 1;
+try { localStorage.removeItem('flights.speed'); } catch {}
 
 // 타이머: 자릿수마다 0~9를 세로로 쌓아 두고, 값이 바뀌면 위아래로 굴린다
 function setTimer(sec, spinSec, hourDigits) {
@@ -1364,7 +1365,7 @@ function drawCabin() {
 }
 // 시뮬레이터 단계: ready(절취선을 긋기 전) → fly(비행)
 let simStage = 'ready';
-function resetSim() { unflipAll(); playing = false; progress = null; simStage = 'ready'; for (const v of shades) v.to = v.now = 0; }
+function resetSim() { unflipAll(); playing = false; progress = null; simStage = 'ready'; speed = 1; for (const v of shades) v.to = v.now = 0; }
 
 /* 다이내믹 아일랜드 모형 */
 const island = $('island');
@@ -2329,7 +2330,7 @@ Tear.attach(simBox, {
 $('seat').addEventListener('click', () => { seat = seat === 'right' ? 'left' : 'right'; store.set('flights.seat', seat); renderSim(); });
 $('lights').addEventListener('click', () => { lightsOff = !lightsOff; store.set('flights.lights', lightsOff); renderSim(); fadeLights(); });
 $('noise').addEventListener('click', () => { noiseOn = !noiseOn; store.set('flights.noise', noiseOn); renderSim(); });
-$('speed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; store.set('flights.speed', speed); renderSim(); });
+$('speed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; renderSim(); });
 
 try { $('zones').innerHTML = Intl.supportedValuesOf('timeZone').map(z => `<option value="${z}">`).join(''); } catch {}
 
