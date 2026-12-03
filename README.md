@@ -1,4 +1,4 @@
-# Airclip
+# Airchive
 
 항공권을 만들어 꾸미고, 절취선을 뜯어 비행을 따라가 보는 웹 앱. https://air.umjo.me
 

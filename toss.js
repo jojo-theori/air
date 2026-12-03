@@ -120,8 +120,8 @@ async function paperHalves(fig, f, stub) {
   plane.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d';
   wrap.appendChild(plane); document.body.appendChild(wrap);
   fig.style.visibility = 'hidden';
-  // 보관한 티켓은 가운데의 위 조각만 그려져 있으므로 그 띠를 종이로 본다
-  const y0 = stub ? H * 131 / 430 : 0, y1 = stub ? H * 299 / 430 : H, cx0 = W / 2, cy0 = (y0 + y1) / 2;
+  // 보관한 티켓은 위 조각(사진을 붙였으면 맨 위의 조각부터 사진 아래 끝까지)만 그려져 있으므로 그 띠를 종이로 본다
+  const y0 = stub ? H * keptTop(f) / PASS.H : 0, y1 = stub ? H * (keptTop(f) + keptHeight(f)) / PASS.H : H, cx0 = W / 2, cy0 = (y0 + y1) / 2;
   const clip = (pts, mirror) => `polygon(${pts.map(([x, y]) => `${(mirror ? W - x : x).toFixed(1)}px ${y.toFixed(1)}px`).join(', ')})`;
   // 조각 하나: 앞면(인쇄)과 뒷면(빈 종이)을 등을 맞대어 둔다. M은 종이 위의 자리를 지금 놓인 자리로 옮기는 변환이다
   const make = piece => {

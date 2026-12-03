@@ -576,6 +576,66 @@ function liveCard(f, c, time, variant, progress) {
 
 const KINDS = { pass: '월렛 패스', live: '라이브 액티비티' };
 
+/* 보관한 티켓에 붙인 사진. 그림 데이터는 앱이 IndexedDB에서 읽어 PHOTO_SRC[사진 id]에 넣어 둔다.
+   f.photo = { id, iw, ih(원본 비율), cx, cy(놓인 자리의 가운데), w, h(테두리 포함 크기), b(테두리 두께), rot(기울기, 도) } */
+const PHOTO_SRC = {};
+// 사진은 늘 조각과 겹치되, 흰 테두리만 살짝 들어가고 사진 그림은 가리지 않는다.
+// 사진은 보관한 조각의 뒷면에 클립으로 끼워 둔다. 앞면은 조각만 보이고, 뒤집으면 사진이 보인다.
+// 사진 윗변은 조각 윗변보다 PHOTO_DROP만큼 아래에서 시작하고, 클립이 조각 윗변과 사진 윗변을 함께 물고 있다. 좌우는 늘 가운데다.
+// PHOTO_V가 바뀌면 예전 규칙으로 놓인 사진을 다시 놓는다
+const KEPT_TOP = Math.round((PASS.H - PASS.ny) / 2), PHOTO_DROP = 16, PHOTO_V = 6;
+function placePhoto(iw, ih) {
+  const { W, H } = PASS, A = W - 14, top = KEPT_TOP + PHOTO_DROP, bottom = H - 8;
+  const b = 12; // 흰 테두리 두께
+  const rot = (1 + Math.random() * 1.6) * (Math.random() < 0.5 ? -1 : 1), t = Math.abs(rot) * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
+  const fit = (w, h) => w * c + h * sn <= A && top + w * sn + h * c <= bottom;
+  // 테두리 포함 크기는 (k·iw + 2b) × (k·ih + 2b). 들어가는 가장 큰 k를 이분법으로 찾는다
+  let lo = 0, hi = Math.max(A, H) / Math.min(iw, ih);
+  for (let n = 0; n < 40; n++) { const k = (lo + hi) / 2; if (fit(k * iw + 2 * b, k * ih + 2 * b)) lo = k; else hi = k; }
+  const w = lo * iw + 2 * b, h = lo * ih + 2 * b, bh = w * sn + h * c;
+  // 클립은 사진 윗변의 왼쪽이나 오른쪽 1/4 즈음에 꽂힌다
+  const clip = +((Math.random() < 0.5 ? -1 : 1) * w * (0.18 + Math.random() * 0.14)).toFixed(1), tint = Math.floor(Math.random() * CLIP_TINTS.length);
+  return { iw, ih, cx: W / 2, cy: +(top + bh / 2).toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), b, rot: +rot.toFixed(2), clip, tint, v: PHOTO_V };
+}
+// 종이 클립: 철사 한 가닥이 세 번 감긴 모양. 위 끝(y=0)이 조각 윗변보다 12 위로 나온다(CLIP_EDGE가 종이 윗변).
+// 실제로 끼운 것처럼 두 갈래로 나눈다: 안쪽 고리(CLIP_IN)는 조각 앞면 쪽, 위쪽 굽이와 바깥 고리(CLIP_OUT)는 사진 쪽에 있다.
+// 보는 쪽에 있는 갈래는 다 그리고, 반대쪽 갈래는 종이 윗변 위로 나온 부분만 그린다. 둘을 한 무리로 묶어 그림자를 한 번만 넣어서 이음매가 생기지 않는다
+const CLIP_IN = 'M2.6 17V49a3.6 3.6 0 0 1-7.2 0V6.2', CLIP_OUT = 'M-4.6 6.2a6.1 6.1 0 0 1 12.2 0V54.4a7.6 7.6 0 0 1-15.2 0V21', CLIP_EDGE = 12;
+// 클립 색: 은색, 금색, 그리고 비닐을 입힌 여러 색. [철사 색, 반짝이는 결 색]
+const CLIP_TINTS = [['#8E949C', '#E4E7EB'], ['#B0843A', '#F3D9A0'], ['#D2463C', '#F7A69C'], ['#2F6FD6', '#A8CBFF'], ['#2E9E6A', '#A3E6C4'], ['#E06AA0', '#FFC8E0'], ['#2A2D33', '#7E848E'], ['#E39A2A', '#FFE0A6'], ['#7A5BD6', '#CDBDFF']];
+const clipTint = p => CLIP_TINTS[(p.tint ?? [...String(p.id)].reduce((a, c) => a + c.charCodeAt(0), 0)) % CLIP_TINTS.length];
+// 사진과 클립은 한 장의 종이에 실제로 끼워 둔 것처럼 그린다. 카드는 늘 좌우로 뒤집히므로, 뒷면에서 (cx, rot)에 보이는 것은
+// 앞면에서는 좌우가 바뀐 자리에 있다. 그래서 모든 층을 좌우 거울(가운데 세로선 기준)에 넣어 그린다.
+// 앞에서 볼 때 겹치는 차례(뒤→앞): 사진 뒷면 · 조각 · 클립(안쪽 고리). 뒤에서 볼 때: 조각 뒷면 · 사진 · 클립(바깥 고리)
+// 앞면 층(.front)은 카드가 뒤집혀 뒷면이 보이면(.blank) 숨고, 뒷면 층(.backside)은 그때만 보인다
+function photoLayers(f) {
+  const p = f.photo, src = p && PHOTO_SRC[p.id]; if (!src) return null;
+  const sid = `tt-${++SURFACE_ID}`, cid = `tt-${++SURFACE_ID}`, cx = p.clip ?? p.w * 0.25, M = `matrix(-1,0,0,1,${PASS.W},0)`, [wc, hc] = clipTint(p);
+  const at = `translate(${p.cx},${p.cy}) rotate(${p.rot})`, rect = `x="${-p.w / 2}" y="${-p.h / 2}" width="${p.w}" height="${p.h}" rx="2"`;
+  // near: 보는 쪽 갈래(다 보인다), far: 반대쪽 갈래(종이 윗변 위만 보인다)
+  const eid = `tt-${++SURFACE_ID}`, line = (d, clip) => `<path d="${d}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"${clip}/>` +
+    `<path d="${d}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"${clip}/>`;
+  const wire = (near, far) => `<g transform="${at} translate(${cx},${-p.h / 2 - PHOTO_DROP - CLIP_EDGE})" filter="url(#${cid})">` +
+    `<clipPath id="${eid}-${near === CLIP_IN ? 'f' : 'b'}"><rect x="-20" y="-20" width="40" height="${20 + CLIP_EDGE}"/></clipPath>` +
+    `${line(far, ` clip-path="url(#${eid}-${near === CLIP_IN ? 'f' : 'b'})"`)}${line(near, '')}</g>`;
+  const front = x => `<g class="front" transform="${M}">${x}</g>`, back = x => `<g class="backside" visibility="hidden" transform="${M}">${x}</g>`;
+  return {
+    defs: `<defs><filter id="${sid}" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0F1115" flood-opacity=".2"/></filter>` +
+      `<filter id="${cid}" x="-60%" y="-20%" width="220%" height="150%"><feDropShadow dx="0.5" dy="1.2" stdDeviation=".9" flood-color="#0F1115" flood-opacity=".35"/></filter></defs>`,
+    // 조각 아래에 깔리는 것들
+    under: front(`<g class="photo"><rect transform="${at}" ${rect} fill="#F6F5F2" filter="url(#${sid})"/></g>`),
+    // 조각 위에 얹히는 것들
+    over: front(`<g class="clip">${wire(CLIP_IN, CLIP_OUT)}</g>`) +
+      back(`<g class="photo"><g transform="${at}"><rect ${rect} fill="#FFFFFF" filter="url(#${sid})"/>` +
+        `<image href="${src}" x="${-p.w / 2 + p.b}" y="${-p.h / 2 + p.b}" width="${p.w - p.b * 2}" height="${p.h - p.b * 2}" preserveAspectRatio="xMidYMid slice"/></g></g><g class="clip">${wire(CLIP_OUT, CLIP_IN)}</g>`),
+    shadow: sid,
+  };
+}
+const hasPhoto = f => !!(f.photo && PHOTO_SRC[f.photo.id]);
+// 보관한 조각은 늘 온전한 티켓 자리의 가운데에 놓인다(사진은 뒷면에 있다)
+const keptTop = () => KEPT_TOP;
+const keptHeight = () => PASS.ny;
+
 function buildSvg(f, kind, themeName, forExport, variant, progress, draft) {
   // 테두리 미리보기는 지정한 대로, 그 밖에는 티켓에 정해 둔 색을 쓴다
   const c = kind === 'live' ? THEMES.live : themeName === 'outline' ? THEMES.outline : THEMES[f.color] || THEMES[themeName] || THEMES.light;
@@ -592,14 +652,14 @@ function buildSvg(f, kind, themeName, forExport, variant, progress, draft) {
   const { W, H, s } = body;
   // 저장용 이미지도 카드 바깥은 투명하게 둔다
   const M = 0, vw = W, vh = H;
-  // 보관한 티켓: 다녀온 뒤 남은 위 조각만 보관한다. 화면에서는 자리를 온전한 티켓과 같은 크기로 잡고 그 가운데에 놓는다. 저장용 이미지는 조각 크기에 딱 맞춘다
+  // 보관한 티켓: 다녀온 뒤 남은 위 조각만 보관한다. 화면에서는 자리를 온전한 티켓과 같은 크기로 잡고 조각을 그 가운데에 놓는다.
+  // 사진을 붙여 두었으면 조각은 온전한 티켓과 윗선을 맞춰 맨 위로 가고, 그 아래에 흰 테두리를 두른 사진이 비스듬히 깔린다(사진 윗변은 조각 밑으로 살짝 들어간다).
+  // 저장용 이미지는 조각(과 사진)을 딱 감싼다. 바깥 g.stub은 비워 두어 앱이 CSS로 조각을 움직일 수 있게 한다
   if (f.kept && kind === 'pass') {
-    const id = ++SURFACE_ID, ny = PASS.ny;
-    if (forExport) return `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${ny}" viewBox="0 0 ${vw} ${ny}" font-family='${FONT}'>` +
-      `<defs><clipPath id="tt-${id}"><rect x="-2" y="-2" width="${W + 4}" height="${ny + 2}"/></clipPath></defs><g clip-path="url(#tt-${id})">${s.join('')}</g></svg>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="0 0 ${vw} ${vh}" font-family='${FONT}'>` +
-      `<defs><clipPath id="tt-${id}"><rect x="-2" y="-2" width="${W + 4}" height="${ny + 2}"/></clipPath></defs>` +
-      `<g transform="translate(0,${Math.round((H - ny) / 2)})"><g clip-path="url(#tt-${id})">${s.join('')}</g></g></svg>`;
+    const id = ++SURFACE_ID, ny = PASS.ny, fh = forExport ? ny : vh, L = forExport ? null : photoLayers(f), art = L || { defs: '', under: '', over: '' };
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${fh}" viewBox="0 0 ${vw} ${fh}" font-family='${FONT}' style="overflow:visible">` +
+      `<defs><clipPath id="tt-${id}"><rect x="-2" y="-2" width="${W + 4}" height="${ny + 2}"/></clipPath></defs>${art.defs}${art.under}` +
+      `<g class="stub"${L ? ` filter="url(#${L.shadow})"` : ''}><g transform="translate(0,${forExport ? 0 : KEPT_TOP})"><g clip-path="url(#tt-${id})">${s.join('')}</g></g></g>${art.over}</svg>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="0 0 ${vw} ${vh}" ` +
     `font-family='${FONT}'>` +
