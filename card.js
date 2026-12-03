@@ -597,10 +597,10 @@ function placePhoto(iw, ih) {
   const clip = +((Math.random() < 0.5 ? -1 : 1) * w * (0.18 + Math.random() * 0.14)).toFixed(1), tint = Math.floor(Math.random() * CLIP_TINTS.length);
   return { iw, ih, cx: W / 2, cy: +(top + bh / 2).toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), b, rot: +rot.toFixed(2), clip, tint, v: PHOTO_V };
 }
-// 종이 클립: 철사 한 가닥이 세 번 감긴 모양. 위 끝(y=0)이 조각 윗변보다 12 위로 나온다(CLIP_EDGE가 종이 윗변).
-// 실제로 끼운 것처럼 두 갈래로 나눈다: 안쪽 고리(CLIP_IN)는 조각 앞면 쪽, 위쪽 굽이와 바깥 고리(CLIP_OUT)는 사진 쪽에 있다.
-// 보는 쪽에 있는 갈래는 다 그리고, 반대쪽 갈래는 종이 윗변 위로 나온 부분만 그린다. 둘을 한 무리로 묶어 그림자를 한 번만 넣어서 이음매가 생기지 않는다
-const CLIP_IN = 'M2.6 17V49a3.6 3.6 0 0 1-7.2 0V6.2', CLIP_OUT = 'M-4.6 6.2a6.1 6.1 0 0 1 12.2 0V54.4a7.6 7.6 0 0 1-15.2 0V21', CLIP_EDGE = 12;
+// 종이 클립: 철사 한 가닥이 세 번 감긴 모양. 위 끝(y=0)이 종이 윗변보다 CLIP_EDGE만큼 위로 나온다.
+// 실제로 끼운 것처럼, 보는 쪽 반대편에 있는 갈래는 종이 윗변에서 정확히 잘려 종이 뒤로 들어간다.
+// 철사는 끊지 않고 한 줄로 그린 뒤 가릴 부분만 가려서, 갈래가 만나는 자리에 이음매가 생기지 않는다
+const CLIP_PATH = 'M2.6 17V49a3.6 3.6 0 0 1-7.2 0V6.2a6.1 6.1 0 0 1 12.2 0V54.4a7.6 7.6 0 0 1-15.2 0V21', CLIP_EDGE = 12;
 // 클립 색: 은색, 금색, 그리고 비닐을 입힌 여러 색. [철사 색, 반짝이는 결 색]
 const CLIP_TINTS = [['#8E949C', '#E4E7EB'], ['#B0843A', '#F3D9A0'], ['#D2463C', '#F7A69C'], ['#2F6FD6', '#A8CBFF'], ['#2E9E6A', '#A3E6C4'], ['#E06AA0', '#FFC8E0'], ['#2A2D33', '#7E848E'], ['#E39A2A', '#FFE0A6'], ['#7A5BD6', '#CDBDFF']];
 const clipTint = p => CLIP_TINTS[(p.tint ?? [...String(p.id)].reduce((a, c) => a + c.charCodeAt(0), 0)) % CLIP_TINTS.length];
@@ -612,22 +612,26 @@ function photoLayers(f) {
   const p = f.photo, src = p && PHOTO_SRC[p.id]; if (!src) return null;
   const sid = `tt-${++SURFACE_ID}`, cid = `tt-${++SURFACE_ID}`, cx = p.clip ?? p.w * 0.25, M = `matrix(-1,0,0,1,${PASS.W},0)`, [wc, hc] = clipTint(p);
   const at = `translate(${p.cx},${p.cy}) rotate(${p.rot})`, rect = `x="${-p.w / 2}" y="${-p.h / 2}" width="${p.w}" height="${p.h}" rx="2"`;
-  // near: 보는 쪽 갈래(다 보인다), far: 반대쪽 갈래(종이 윗변 위만 보인다)
-  const eid = `tt-${++SURFACE_ID}`, line = (d, clip) => `<path d="${d}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"${clip}/>` +
-    `<path d="${d}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"${clip}/>`;
-  const wire = (near, far) => `<g transform="${at} translate(${cx},${-p.h / 2 - PHOTO_DROP - CLIP_EDGE})" filter="url(#${cid})">` +
-    `<clipPath id="${eid}-${near === CLIP_IN ? 'f' : 'b'}"><rect x="-20" y="-20" width="40" height="${20 + CLIP_EDGE}"/></clipPath>` +
-    `${line(far, ` clip-path="url(#${eid}-${near === CLIP_IN ? 'f' : 'b'})"`)}${line(near, '')}</g>`;
+  // 클립 자리(클립 좌표). 종이 윗변(조각의 윗변, 카드 좌표 KEPT_TOP)은 사진처럼 기울지 않으므로 가림은 카드 좌표에서 자른다.
+  // 앞에서는 바깥 고리(양옆 바깥 다리와 아래 굽이)가, 뒤에서는 안쪽 고리가 종이 윗변 아래에서 가려진다
+  const tf = `${at} translate(${cx},${-p.h / 2 - PHOTO_DROP - CLIP_EDGE})`, kid = `tt-${++SURFACE_ID}`, mf = `tt-${++SURFACE_ID}`, mb = `tt-${++SURFACE_ID}`;
+  const box = `x="-60" y="-60" width="${PASS.W + 120}" height="${PASS.H + 120}"`;
+  const hide = (id, rects) => `<mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#FFF"/><g clip-path="url(#${kid})"><g transform="${tf}" fill="#000">${rects}</g></g></mask>`;
+  const masks = `<clipPath id="${kid}"><rect x="-60" y="${KEPT_TOP}" width="${PASS.W + 120}" height="${PASS.H}"/></clipPath>` +
+    hide(mf, '<rect x="5.1" y="-5" width="12" height="80"/><rect x="-17" y="-5" width="10.9" height="80"/><rect x="-17" y="53.4" width="34" height="20"/>') +
+    hide(mb, '<rect x="-6.1" y="-5" width="11.2" height="58.4"/>');
+  const wire = m => `<g mask="url(#${m})"><g transform="${tf}" filter="url(#${cid})"><path d="${CLIP_PATH}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${CLIP_PATH}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
   const front = x => `<g class="front" transform="${M}">${x}</g>`, back = x => `<g class="backside" visibility="hidden" transform="${M}">${x}</g>`;
   return {
     defs: `<defs><filter id="${sid}" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0F1115" flood-opacity=".2"/></filter>` +
-      `<filter id="${cid}" x="-60%" y="-20%" width="220%" height="150%"><feDropShadow dx="0.5" dy="1.2" stdDeviation=".9" flood-color="#0F1115" flood-opacity=".35"/></filter></defs>`,
+      `<filter id="${cid}" x="-60%" y="-20%" width="220%" height="150%"><feDropShadow dx="0.5" dy="1.2" stdDeviation=".9" flood-color="#0F1115" flood-opacity=".35"/></filter>${masks}</defs>`,
     // 조각 아래에 깔리는 것들
     under: front(`<g class="photo"><rect transform="${at}" ${rect} fill="#F6F5F2" filter="url(#${sid})"/></g>`),
     // 조각 위에 얹히는 것들
-    over: front(`<g class="clip">${wire(CLIP_IN, CLIP_OUT)}</g>`) +
+    over: front(`<g class="clip">${wire(mf)}</g>`) +
       back(`<g class="photo"><g transform="${at}"><rect ${rect} fill="#FFFFFF" filter="url(#${sid})"/>` +
-        `<image href="${src}" x="${-p.w / 2 + p.b}" y="${-p.h / 2 + p.b}" width="${p.w - p.b * 2}" height="${p.h - p.b * 2}" preserveAspectRatio="xMidYMid slice"/></g></g><g class="clip">${wire(CLIP_OUT, CLIP_IN)}</g>`),
+        `<image href="${src}" x="${-p.w / 2 + p.b}" y="${-p.h / 2 + p.b}" width="${p.w - p.b * 2}" height="${p.h - p.b * 2}" preserveAspectRatio="xMidYMid slice"/></g></g><g class="clip">${wire(mb)}</g>`),
     shadow: sid,
   };
 }

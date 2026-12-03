@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Airchive OG</title>
+<!-- 공유 미리보기(og.png, 1200×630)를 만드는 화면. 앱과 같은 card.js로 티켓을 그린다. 배포에는 넣지 않는다 -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { position: relative; background: #EEF0F3; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; color: #17191C; }
+  .copy { position: absolute; left: 84px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; width: 430px; }
+  .mark { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; letter-spacing: -.2px; color: #6B717B; }
+  .mark i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: #17191C; }
+  h1 { font-size: 92px; line-height: .95; font-weight: 800; letter-spacing: -3.5px; }
+  p { font-size: 30px; line-height: 1.38; font-weight: 600; letter-spacing: -.6px; color: #3A3F47; }
+  .url { position: absolute; left: 84px; bottom: 52px; font-size: 20px; font-weight: 600; color: #8B919B; letter-spacing: -.1px; }
+  .stage { position: absolute; inset: 0; }
+  .card { position: absolute; width: 343px; filter: drop-shadow(0 24px 40px rgba(15, 17, 21, .16)) drop-shadow(0 2px 6px rgba(15, 17, 21, .08)); }
+  .card svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .card.back svg { rotate: y 180deg; }
+  svg.blank text, svg.blank circle, svg.blank path:not(.shell), svg.blank image { visibility: hidden; }
+  svg.blank g.backside, svg.blank g.backside image, svg.blank g.backside path { visibility: inherit; }
+  svg.blank g.front, svg.blank g.front * { visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="copy">
+  <div class="mark"><i><svg width="24" height="24" viewBox="-12 -12 24 24"><path transform="rotate(-45) scale(1.05)" fill="#FFF" d="M11,0 C11,-1.2 9,-1.8 7,-1.8 L2,-1.8 L-3,-9 L-5.5,-9 L-2.5,-1.8 L-7,-1.8 L-9,-4.5 L-10.8,-4.5 L-9.6,0 L-10.8,4.5 L-9,4.5 L-7,1.8 L-2.5,1.8 L-5.5,9 L-3,9 L2,1.8 L7,1.8 C9,1.8 11,1.2 11,0 Z"/></svg></i>umjo.me</div>
+  <h1>Airchive</h1>
+  <p>비행기 티켓을 만들고, 타고,<br>뜯어서 사진과 함께 보관하세요</p>
+</div>
+<div class="url">air.umjo.me</div>
+<div class="stage" id="stage"></div>
+<script src="card.js"></script>
+<script>
+// 시험용 사진: 노을 하늘과 산 능선(앱의 '사진 채우기'와 같은 그림)
+function scene(iw, ih, hue) {
+  const cv = document.createElement('canvas'); cv.width = iw; cv.height = ih;
+  const g = cv.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, ih);
+  sky.addColorStop(0, `hsl(${hue} 62% 64%)`); sky.addColorStop(1, `hsl(${(hue + 40) % 360} 72% 84%)`);
+  g.fillStyle = sky; g.fillRect(0, 0, iw, ih);
+  g.fillStyle = `hsl(${(hue + 30) % 360} 90% 93% / .95)`; g.beginPath(); g.arc(iw * 0.62, ih * 0.42, Math.min(iw, ih) * 0.13, 0, 7); g.fill();
+  [0, 1, 2].forEach(k => {
+    g.fillStyle = `hsl(${(hue + 200) % 360} 24% ${40 - k * 11}%)`; g.beginPath(); g.moveTo(0, ih);
+    for (let x = 0; x <= iw; x += iw / 14) g.lineTo(x, ih * (0.56 + k * 0.12) + Math.sin(x / iw * 6 + k * 2.1 + hue / 40) * ih * 0.05);
+    g.lineTo(iw, ih); g.fill();
+  });
+  return cv.toDataURL('image/jpeg', 0.9);
+}
+const ap = c => ({ ...AIRPORTS[c] });
+const base = { mode: 'dur', arr: '', pattern: 'none', gloss: false, font: 'system' };
+const full = { ...base, id: 'a', no: 'KE901', airline: '대한항공', from: ap('ICN'), to: ap('CDG'), dep: '2026-05-14T13:20', durH: 14, durM: 5, color: 'blue', pattern: 'none', gloss: true };
+PHOTO_SRC.p1 = scene(1200, 800, 18);
+const kept = { ...base, id: 'b', no: 'OZ697', airline: '아시아나항공', from: ap('TPE'), to: ap('ZRH'), dep: '2026-01-09T18:30', durH: 11, durM: 40, color: 'yellow', kept: true,
+  photo: { id: 'p1', iw: 1200, ih: 800, cx: 171.5, cy: 272, w: 315, h: 218, b: 12, rot: -2.2, clip: 72, tint: 2 } };
+const stage = document.getElementById('stage');
+const put = (f, x, y, rot, cls = '') => { const d = document.createElement('div'); d.className = `card ${cls}`; d.style.cssText = `left:${x}px;top:${y}px;rotate:${rot}deg`; d.innerHTML = buildSvg(f, 'pass', 'light', false, undefined, null, true); if (cls === 'back') d.firstElementChild.classList.add('blank'); stage.append(d); };
+// ?preview: umjo.me 프로젝트 목록용(1200×750, 16:10). 글은 빼고 티켓만 가운데에 크게 둔다
+if (location.search.includes('preview')) {
+  document.querySelector('.copy').remove(); document.querySelector('.url').remove();
+  document.documentElement.style.cssText = 'width:1200px;height:750px'; document.body.style.cssText = 'width:1200px;height:750px';
+  stage.style.cssText = 'transform: scale(1.25); transform-origin: 600px 375px';
+  put(full, 320, 140, -6);
+  put(kept, 560, 110, 5, 'back');
+} else {
+  put(full, 560, 70, -6);
+  put(kept, 790, 40, 5, 'back');
+}
+</script>
+</body>
+</html>

@@ -10,6 +10,20 @@
 <title>Airchive</title>
 <meta name="apple-mobile-web-app-title" content="Airchive">
 <meta name="application-name" content="Airchive">
+<meta name="description" content="비행기 티켓을 만들고, 타고, 뜯어서 사진과 함께 보관하세요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://air.umjo.me/">
+<meta property="og:site_name" content="umjo.me">
+<meta property="og:title" content="Airchive">
+<meta property="og:description" content="비행기 티켓을 만들고, 타고, 뜯어서 사진과 함께 보관하세요.">
+<meta property="og:image" content="https://air.umjo.me/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="파란 비행기 티켓과, 클립으로 사진을 끼운 노란 티켓 조각">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Airchive">
+<meta name="twitter:description" content="비행기 티켓을 만들고, 타고, 뜯어서 사진과 함께 보관하세요.">
+<meta name="twitter:image" content="https://air.umjo.me/og.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-16%20-16%2032%2032%22%3E%3Crect%20x%3D%22-16%22%20y%3D%22-16%22%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2317191C%22/%3E%3Cpath%20transform%3D%22rotate%28-45%29%20scale%281.05%29%22%20fill%3D%22%23FFFFFF%22%20d%3D%22M11%2C0%20C11%2C-1.2%209%2C-1.8%207%2C-1.8%20L2%2C-1.8%20L-3%2C-9%20L-5.5%2C-9%20L-2.5%2C-1.8%20L-7%2C-1.8%20L-9%2C-4.5%20L-10.8%2C-4.5%20L-9.6%2C0%20L-10.8%2C4.5%20L-9%2C4.5%20L-7%2C1.8%20L-2.5%2C1.8%20L-5.5%2C9%20L-3%2C9%20L2%2C1.8%20L7%2C1.8%20C9%2C1.8%2011%2C1.2%2011%2C0%20Z%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="tear.css">
 <style>
@@ -258,10 +272,9 @@
     scroll-snap-type: x mandatory; perspective: 1400px; scrollbar-width: none; overscroll-behavior-x: contain;
   }
   #grid::-webkit-scrollbar { display: none; }
-  /* 꾹 눌러 든 카드: 살짝 커지고 그림자가 생긴다. 끄는 동안 다른 카드 위에 뜬다 */
-  #grid figure, #wall figure { transition: scale .24s cubic-bezier(.3, 1.4, .5, 1), filter .24s ease; }
-  #grid figure.lifted, #wall figure.lifted { z-index: 300 !important; position: relative; pointer-events: none; scale: 1.05; filter: drop-shadow(0 18px 28px rgba(15, 17, 21, .24)); }
-  #wall figure.lifted { scale: 1.08; }
+  /* 꾹 눌러 든 카드: 그림자는 그대로 두고, 살짝 작아지며 조금 어두워진다. 들 때와 놓을 때 부드럽게 바뀐다 */
+  #grid figure, #wall figure { transition: scale .32s cubic-bezier(.25, 1, .35, 1), filter .32s ease; }
+  #grid figure.lifted, #wall figure.lifted { z-index: 300 !important; position: relative; pointer-events: none; scale: .95; filter: brightness(.9); }
   #grid figure { flex: none; width: 343px; margin: 0 -10px; scroll-snap-align: center; cursor: pointer; transform-style: preserve-3d; }
   #grid svg { display: block; width: 343px; height: auto; pointer-events: none; transition: transform .2s ease-out; will-change: transform; }
   /* 버튼 줄은 가운데 카드의 것이다. 카드와 폭을 맞추고, 카드가 움직이는 동안에는 사라졌다가 멈추면 다시 나타난다 */
@@ -448,7 +461,7 @@
   .chip[aria-pressed="true"] { background: var(--text); color: #FFFFFF; font-weight: 600; }
   /* 격자로 보기 */
   #wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; max-width: 760px; margin: 12px auto 0; }
-  #wall figure { margin: 0; cursor: pointer; transition: scale .2s ease; }
+  #wall figure { margin: 0; cursor: pointer; }
   #wall figure:active { scale: .97; }
   #wall svg { display: block; width: 100%; height: auto; }
   .dock {
@@ -1082,6 +1095,12 @@ const justDragged = () => performance.now() - dragEndAt < 400;
 // 진동은 사용자가 화면을 한 번이라도 누른 뒤에만 쓸 수 있다
 const buzz = ms => { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); };
 const midOf = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+// 카드가 결국 놓일 자리의 가운데. 비켜서며 미끄러지는 중인 카드는 지금 보이는 자리가 아니라 도착할 자리로 잰다.
+// 움직이는 자리로 재면 포인터가 경계에 있을 때 자리가 계속 오가며 카드가 떨린다
+const restMid = el => {
+  const r = el.getBoundingClientRect(), t = getComputedStyle(el).translate, [tx = 0, ty = 0] = t === 'none' ? [] : t.split(' ').map(parseFloat);
+  return { x: r.left + r.width / 2 - tx, y: r.top + r.height / 2 - (ty || 0), w: r.width, h: r.height };
+};
 function startDrag(fig, mode) {
   const r = fig.getBoundingClientRect();
   drag = { fig, mode, x0: press.x, y0: press.y, x: press.lx, y: press.ly, c0: midOf(r), raf: 0 };
@@ -1101,7 +1120,8 @@ function dragMove(fig, target, after) {
   for (const o of others) {
     for (const a of o.getAnimations()) if (a.id === 'shift') a.cancel();
     const a = before.get(o), b = o.getBoundingClientRect(), mx = a.left - b.left, my = a.top - b.top;
-    if (Math.abs(mx) + Math.abs(my) > 0.5) o.animate([{ translate: `${mx}px ${my}px` }, { translate: '0px 0px' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' }).id = 'shift';
+    // 비켜서는 카드는 망설임 없이 빠르게 출발해 부드럽게 멈춘다
+    if (Math.abs(mx) + Math.abs(my) > 0.5) o.animate([{ translate: `${mx}px ${my}px` }, { translate: '0px 0px' }], { duration: 340, easing: 'cubic-bezier(.25, 1, .35, 1)' }).id = 'shift';
   }
   buzz(4);
   if (drag.mode === 'carousel') layoutCarousel();
@@ -1113,11 +1133,14 @@ function placeDrag() {
   let slot = midOf(fig.getBoundingClientRect());
   const want = { x: drag.c0.x + drag.x - drag.x0, y: drag.c0.y + drag.y - drag.y0 };
   if (mode === 'carousel') {
+    // 옆 카드 쪽으로 그 카드까지 거리의 절반을 넘으면 바꾼다
     const nb = want.x > slot.x ? fig.nextElementSibling : fig.previousElementSibling;
-    if (nb && Math.abs(want.x - slot.x) > Math.abs(midOf(nb.getBoundingClientRect()).x - slot.x) / 2) { dragMove(fig, nb, want.x > slot.x); slot = midOf(fig.getBoundingClientRect()); }
+    if (nb && Math.abs(want.x - slot.x) > Math.abs(restMid(nb).x - slot.x) * 0.5) { dragMove(fig, nb, want.x > slot.x); slot = midOf(fig.getBoundingClientRect()); }
   } else {
-    const hit = document.elementFromPoint(drag.x, drag.y)?.closest('#wall figure');
-    if (hit && hit !== fig) { const kids = [...hit.parentElement.children]; dragMove(fig, hit, kids.indexOf(hit) > kids.indexOf(fig)); slot = midOf(fig.getBoundingClientRect()); }
+    // 포인터가 다른 카드가 놓일 자리의 안쪽(가장자리를 뺀 가운데 70%)에 들어오면 바꾼다. 가장자리에서는 바꾸지 않아 경계에서 떨리지 않는다
+    const kids = [...fig.parentElement.children], i0 = kids.indexOf(fig);
+    const hit = kids.find(o => { if (o === fig) return false; const m = restMid(o); return Math.abs(drag.x - m.x) < m.w * 0.35 && Math.abs(drag.y - m.y) < m.h * 0.35; });
+    if (hit) { dragMove(fig, hit, kids.indexOf(hit) > i0); slot = midOf(fig.getBoundingClientRect()); }
   }
   // 캐러셀에서는 위아래로는 조금만 따라간다
   fig.style.translate = `${(want.x - slot.x).toFixed(1)}px ${((want.y - slot.y) * (mode === 'carousel' ? 0.25 : 1)).toFixed(1)}px`;
@@ -1138,8 +1161,9 @@ function endDrag() {
   const d = drag; if (!d) return;
   drag = null; cancelAnimationFrame(d.raf); dragEndAt = performance.now();
   const { fig } = d, from = fig.style.translate;
+  // 놓으면 제자리로 부드럽게 미끄러져 들어가며 원래 크기와 밝기로 돌아온다
   fig.style.translate = ''; fig.classList.remove('lifted');
-  fig.animate([{ translate: from }, { translate: '0px 0px' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  fig.animate([{ translate: from }, { translate: '0px 0px' }], { duration: 420, easing: 'cubic-bezier(.25, 1, .35, 1)' });
   // 화면에 놓인 순서를 그대로 목록의 순서로 삼는다
   const order = [...fig.parentElement.children].map(x => x.dataset.id), rank = new Map(order.map((id, i) => [id, i]));
   flights = [...flights].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
@@ -1154,7 +1178,7 @@ for (const [box, mode] of [[grid, 'carousel'], [$('wall'), 'wall']]) {
     if (e.button !== 0 || !e.isPrimary || issuing || drag) return;
     const fig = e.target.closest('figure'); if (!fig || (mode === 'carousel' && fig.dataset.id !== carId)) return;
     clearTimeout(press?.t);
-    const p = press = { fig, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pid: e.pointerId };
+    const p = press = { fig, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
     p.t = setTimeout(() => {
       if (press !== p || issuing || view !== 'tickets') return;
       try { box.setPointerCapture(p.pid); } catch {}
@@ -1165,8 +1189,13 @@ for (const [box, mode] of [[grid, 'carousel'], [$('wall'), 'wall']]) {
     if (drag?.mode === mode) { drag.x = e.clientX; drag.y = e.clientY; placeDrag(); return; }
     if (!press) return;
     press.lx = e.clientX; press.ly = e.clientY;
-    // 누르는 동안 손가락이 움직이면 넘기기(스크롤)로 보고 들지 않는다
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); press = null; }
+    // 마우스는 누른 채 끌기 시작하면 기다리지 않고 바로 들어 포인터를 따라간다.
+    // 터치는 누르는 동안 손가락이 움직이면 넘기기(스크롤)로 보고 들지 않는다
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > (press.mouse ? 5 : 8)) {
+      clearTimeout(press.t);
+      if (press.mouse && !issuing && view === 'tickets') { try { box.setPointerCapture(press.pid); } catch {} const fig = press.fig; startDrag(fig, mode); drag.x = e.clientX; drag.y = e.clientY; placeDrag(); }
+      else press = null;
+    }
   });
   const up = () => { if (press) { clearTimeout(press.t); press = null; } if (drag?.mode === mode) endDrag(); };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
