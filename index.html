@@ -356,10 +356,12 @@
   #view-sim.paused .simbar + .simbar > .seg { transition-delay: .09s; }
 
   /* 화면 위 가운데의 다이내믹 아일랜드 모형. 상태에 따라 크기가 바뀐다 */
+  /* 웹(브라우저)에는 카메라 자리가 없으므로 쉬고 있는 아일랜드는 그리지 않는다. 발권할 때는 가운데에서 발권구 선이 양옆으로 자라나고, 비행 중 라이브 액티비티도 그대로 뜬다 */
+  html:not(.app) .island[data-state="idle"] { width: 0; opacity: 0; transition: width .45s cubic-bezier(.4, 0, .2, 1), height .55s cubic-bezier(.34, 1.3, .64, 1), border-radius .45s ease, opacity .2s ease .25s; }
   .island {
     position: fixed; top: 10px; left: 50%; z-index: 40; transform: translateX(-50%);
     width: 124px; height: 36px; border-radius: 18px; background: #000000; overflow: hidden; cursor: default;
-    transition: width .55s cubic-bezier(.34, 1.3, .64, 1), height .55s cubic-bezier(.34, 1.3, .64, 1), border-radius .45s ease;
+    transition: width .55s cubic-bezier(.34, 1.3, .64, 1), height .55s cubic-bezier(.34, 1.3, .64, 1), border-radius .45s ease, opacity .15s ease;
   }
   .island[data-state="slot"] { width: 372px; max-width: calc(100vw - 16px); }
   .island[data-state="compact"] { width: 232px; cursor: pointer; }
@@ -471,6 +473,10 @@
   .empty-title { font-size: 17px; line-height: 24px; font-weight: 700; color: var(--text); }
   .empty-text { max-width: 280px; font-size: 13px; line-height: 19px; color: var(--muted); }
   .empty .mini { height: 40px; margin-top: 12px; padding: 0 18px; border-radius: 20px; }
+  .credit { margin-top: 40px; text-align: center; font-size: 12px; line-height: 16px; color: #A9AEB6; }
+  .credit a { color: inherit; text-decoration: none; }
+  .credit a:hover { color: var(--text); }
+  body.dark .credit { color: rgba(255, 255, 255, .35); }
   .error { flex: 1; padding: 80px 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--muted); }
 </style>
 </head>
@@ -607,6 +613,7 @@
       <button type="button" class="mini dark" id="goTickets">내 티켓으로</button>
     </div>
   </section>
+  <footer class="credit">made with love by <a href="https://umjo.me" target="_blank" rel="noopener">umjo.me</a></footer>
 </div>
 
 <div class="island" id="island" data-state="idle" aria-label="다이내믹 아일랜드">
@@ -649,28 +656,9 @@ const store = {
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const airport = code => ({ ...(AIRPORTS[code] || { code, city: '', name: '', tz: '' }) });
-const sample = (no, airline, from, to, dep, durH, durM) =>
-  ({ id: uid(), no, airline, from: airport(from), to: airport(to), dep, mode: 'dur', durH, durM, arr: '', seat: '', cls: '' });
-const extraSamples = () => [
-  sample('KE1203', '대한항공', 'GMP', 'CJU', '2026-12-05T07:05', 1, 10),
-  sample('OZ102', '아시아나항공', 'ICN', 'NRT', '2026-12-05T18:40', 2, 25),
-  sample('7C2201', '제주항공', 'ICN', 'DAD', '2026-12-05T21:50', 4, 50),
-  sample('AI313', '에어인디아', 'ICN', 'DEL', '2026-12-05T12:35', 8, 5),
-  sample('QR647', '카타르항공', 'KTM', 'DOH', '2026-12-05T20:15', 5, 10),
-  sample('UA926', '유나이티드항공', 'SFO', 'FRA', '2026-07-05T14:25', 11, 5),
-  sample('QF12', '콴타스', 'LAX', 'SYD', '2026-12-05T22:30', 15, 0),
-  sample('QF11', '콴타스', 'SYD', 'LAX', '2026-12-05T11:00', 13, 30),
-  sample('SQ22', '싱가포르항공', 'SIN', 'EWR', '2026-12-05T23:35', 18, 40),
-];
-const samples = () => [
-  sample('KE081', '대한항공', 'ICN', 'JFK', '2026-12-16T10:00', 14, 0),
-  sample('KE082', '대한항공', 'JFK', 'ICN', '2026-12-22T12:00', 15, 45),
-  ...extraSamples(),
-];
-
 let flights = store.get('flights.v1', null);
-// 처음 여는 경우에만 예시 티켓을 넣는다. 직접 다 지운 빈 목록은 그대로 둔다
-if (!Array.isArray(flights)) flights = samples();
+// 처음 열면 빈 목록에서 시작한다
+if (!Array.isArray(flights)) flights = [];
 // 예전에 도장을 찍어 둔 티켓은 보관한 티켓으로 본다
 for (const f of flights) if (f.stamp) { f.kept = true; delete f.stamp; }
 let currentId = store.get('flights.current', flights[0]?.id ?? null);
@@ -1094,6 +1082,9 @@ function resetSim() { playing = false; progress = null; simStage = 'ready'; for 
 
 /* 다이내믹 아일랜드 모형 */
 const island = $('island');
+// 홈 화면에 추가해 앱으로 열었을 때만 아일랜드 모형을 쓴다
+const APP = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+document.documentElement.classList.toggle('app', APP);
 let islandOpen = false, islandTimer = 0;
 const ICON_PLANE = `<svg width="16" height="14" viewBox="-12 -10 24 20" fill="currentColor"><path d="${PLANE}"/></svg>`;
 $('emptyPlane').setAttribute('d', PLANE);
@@ -1179,9 +1170,9 @@ async function printTicket(id) {
   const sheet = paper.firstElementChild;
   try {
     ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
-    // 아일랜드가 발권구처럼 넓어진다
+    // 아일랜드가 발권구처럼 넓어진다. 웹에서는 아무것도 없던 자리에서 선이 양옆으로 자라난다
     island.dataset.state = 'slot';
-    await wait(450);
+    await wait(APP ? 450 : 560);
     // 발권구 가운데에서 종이가 미끄러져 나온다
     await sheet.animate([{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], { duration: 1300, easing: 'cubic-bezier(.25, .8, .3, 1)' }).finished;
     sheet.style.transform = 'none';
