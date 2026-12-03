@@ -466,7 +466,7 @@
   #wall svg { display: block; width: 100%; height: auto; }
   .dock {
     /* 왼쪽 칸, 가운데 큰 버튼, 오른쪽 칸이 가운데에 모여 있다. 내 티켓에서만 양옆 칸(보기 방식, 새 티켓)이 화면 구석으로 간다 */
-    position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: 22px; z-index: 20;
+    position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: 30px; z-index: 20;
     display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none;
   }
   .dock.spread { justify-content: space-between; }
@@ -493,12 +493,9 @@
   .fab:active { scale: .92; }
   /* 내 티켓의 새 티켓(+)은 까만 단추다 */
   #flipAll { background: #FFFFFF; color: var(--text); }
-  #newTicket.ink { background: var(--text); border-color: transparent; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #newTicket { background: var(--text); border-color: transparent; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .fab:disabled { cursor: default; color: rgba(23, 25, 28, .28); }
   .fab:disabled:active { scale: 1; }
-  /* 새 티켓 버튼은 다른 화면에서 45도 돌아 닫기(x)가 된다 */
-  .fab svg { transition: rotate .35s cubic-bezier(.34, 1.4, .64, 1); }
-  .fab.close svg { rotate: 45deg; }
   .tabbar .thumb {
     position: absolute; top: 5px; bottom: 5px; left: 0; border-radius: 999px; pointer-events: none;
     background: linear-gradient(to bottom, rgba(255, 255, 255, .95), rgba(255, 255, 255, .68));
@@ -519,8 +516,10 @@
   .empty-title { font-size: 17px; line-height: 24px; font-weight: 700; color: var(--text); }
   .empty-text { max-width: 280px; font-size: 13px; line-height: 19px; color: var(--muted); }
   .empty .mini { height: 40px; margin-top: 12px; padding: 0 18px; border-radius: 20px; }
-  .credit { margin-top: 40px; text-align: center; font-size: 12px; line-height: 16px; color: #A9AEB6; }
-  .credit a { color: inherit; text-decoration: none; }
+  /* 만든 이: 아래 버튼 줄 밑의 빈자리에 작게 놓는다 */
+  .credit { position: fixed; left: 0; right: 0; bottom: 9px; z-index: 20; text-align: center; font-size: 11px; line-height: 14px; color: #A9AEB6; pointer-events: none; }
+  .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
+  .booting .credit { visibility: hidden; }
   .credit a:hover { color: var(--text); }
   body.dark .credit { color: rgba(255, 255, 255, .35); }
   .error { flex: 1; padding: 80px 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--muted); }
@@ -684,6 +683,7 @@
 <button type="button" class="simgo" id="simBack" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.500 4.500L6 10l5.500 5.500"/></svg>뒤로</button>
 </div>
 <div class="slot side">
+<button type="button" class="fab" id="closeEdit" aria-label="닫기" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.4 6.4l9.2 9.2M15.6 6.4l-9.2 9.2"/></svg></button>
 <button type="button" class="fab" id="newTicket" aria-label="새 티켓"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4.5v13M4.5 11h13"/></svg></button>
 <button type="button" class="fab" id="simReset" aria-label="처음으로" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8"/><path d="M3 3v5h5"/></svg></button>
 </div>
@@ -1498,12 +1498,10 @@ function renderDock() {
     const tc = !none && f && THEMES[f.color];
     $('goSim').style.background = tc ? tc.card : ''; $('goSim').style.color = tc ? tc.text : '';
   }
-  // 오른쪽: 새 티켓(+), 다른 화면에서는 돌아서 닫기(x)
+  // 오른쪽: 내 티켓에서는 새 티켓(+), 편집에서는 따로 있는 닫기(x)
   // 시뮬레이터에서는 닫기(x) 대신 뒤로가기를 쓴다. 긋기 전에는 가운데의 큰 버튼, 떠난 뒤에는 오른쪽의 작은 버튼이다
   const inSim = view === 'sim';
-  $('newTicket').hidden = inSim; $('simBack').hidden = !(sim && simStage === 'ready'); $('simExit').hidden = !inSim;
-  $('newTicket').classList.toggle('close', !home); $('newTicket').classList.toggle('ink', home);
-  $('newTicket').setAttribute('aria-label', home ? '새 티켓' : '닫기');
+  $('newTicket').hidden = !home; $('closeEdit').hidden = !editing; $('simBack').hidden = !(sim && simStage === 'ready'); $('simExit').hidden = !inSim;
   if (!sim) return;
   const done = progress !== null && progress >= 1, b = $('simMain');
   // 탑승 버튼은 따로 없다. 절취선을 그으면 바로 떠나고, 그 전에는 일시정지가 꺼진 채로 놓여 있다
@@ -1539,6 +1537,33 @@ function setView(v, animate = true) {
   };
   const still = !changed || !animate || reducedMotion();
   if (still) { viewTurn++; swap(); return; }
+  // 내 티켓과 편집 사이: 나가는 화면이 먼저 살짝 물러나며 흐려지고, 그다음 들어오는 화면이 차례로 떠오른다.
+  // 아래 버튼도 사라지는 것은 오므라들고, 새로 생기는 것은 튀어나온다(닫기 버튼은 + 에서 돌아가며 바뀐다)
+  if (new Set([from, v]).size === 2 && [from, v].every(w => w === 'tickets' || w === 'make')) {
+    const turn = ++viewTurn, ease = 'cubic-bezier(.2, .8, .2, 1)';
+    const dockBtns = () => [...document.querySelectorAll('.dock button')].filter(b => !b.hidden && !b.classList.contains('away') && b.offsetParent);
+    const outEls = from === 'make' ? [$('form')] : [...grid.children].map(f => f.firstElementChild || f).concat($('ticketActions'), $('ticketTop'), $('wall'));
+    const sc = el => parseFloat(getComputedStyle(el).scale) || 1; // 캐러셀 옆 카드는 이미 작게 놓여 있으므로 제 크기에서 더 작아진다
+    const outs = outEls.filter(Boolean).map(el => el.animate([{}, from === 'make' ? { opacity: 0, translate: '0 10px' } : { opacity: 0, scale: sc(el) * .92 }], { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }));
+    for (const b of dockBtns()) outs.push(b.animate([{}, { opacity: 0, scale: .8 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }));
+    Promise.all(outs.map(a => a.finished)).catch(() => {}).then(() => {
+      if (turn !== viewTurn) { outs.forEach(a => a.cancel()); return; }
+      if (v === 'tickets' && flights.some(f => f.id === flightId)) carId = flightId;
+      swap(); outs.forEach(a => a.cancel());
+      if (v === 'make') {
+        // 입력 줄이 위에서부터 차례로 올라온다
+        const rows = [...$('form').querySelectorAll(':scope > .full, .sub:not([hidden]) > *:not([hidden])')].filter(el => !el.classList.contains('sub'));
+        rows.forEach((el, i) => el.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 420, delay: Math.min(i, 8) * 28, easing: ease, fill: 'backwards' }));
+      } else {
+        // 가운데 카드는 살짝 작았다가 제 크기로, 옆 카드와 나머지는 뒤따라 나타난다. 끝값을 비워 제 기울기와 농도로 돌아가게 한다
+        const mid = grid.querySelector(`figure[data-id="${carId}"]`);
+        for (const fig of grid.children) { const el = fig.firstElementChild || fig; el.animate([{ opacity: 0, scale: sc(el) * .92 }, {}], { duration: 420, delay: fig === mid ? 0 : 70, easing: ease, fill: 'backwards' }); }
+        for (const el of [$('ticketActions'), $('ticketTop'), $('wall')]) el?.animate([{ opacity: 0 }, {}], { duration: 360, delay: 90, easing: ease, fill: 'backwards' });
+      }
+      for (const b of dockBtns()) b.animate([{ opacity: 0, scale: .7 }, {}], { duration: 420, delay: 40, easing: 'cubic-bezier(.3, 1.35, .5, 1)', fill: 'backwards' });
+    });
+    return;
+  }
   // 내 티켓과 편집·시뮬레이터 사이: 티켓은 사라졌다 나타나지 않고, 있던 자리에서 새 자리로 날아간다
   if ((from === 'tickets') !== (v === 'tickets')) {
     const other = from === 'tickets' ? v : from, id = other === 'sim' ? simId : flightId, here = flights.some(f => f.id === id);
@@ -1865,17 +1890,19 @@ async function exitSim() {
   const f = simFlight(), torn = simStage === 'fly' && !!f;
   if (torn) f.kept = true;
   resetSim(); setView('tickets');
-  if (torn) { issuing = true; renderDock(); setTimeout(() => { f.kept = false; if (view === 'tickets' && listMode === 'carousel') regrow(f.id); else { issuing = false; render(); } }, 560); }
+  // 되돌린 뒤에는 위 버튼 줄과 더 보기 메뉴도 온전한 티켓에 맞게 다시 그린다(원상복구 대신 편집·비행 완료)
+  if (torn) { issuing = true; renderDock(); setTimeout(() => { f.kept = false; renderTicketActions(); if (view === 'tickets' && listMode === 'carousel') regrow(f.id); else { issuing = false; render(); } }, 560); }
 }
 $('simBack').addEventListener('click', exitSim);
 $('simExit').addEventListener('click', exitSim);
+// 편집의 닫기(x). 버려지는 것이 있으면 먼저 묻는다
+$('closeEdit').addEventListener('click', async () => {
+  if (view !== 'make') return;
+  const dirty = editSnap !== null && JSON.stringify(current()) !== editSnap;
+  if (dirty && !await ask({ title: '변경한 내용을 버릴까요?', text: '발권하지 않은 내용은 사라집니다.', ok: '버리기', danger: true })) return;
+  setView('tickets');
+});
 $('newTicket').addEventListener('click', async () => {
-  // 다른 화면에서는 닫기 버튼이다. 버려지는 것이 있으면 먼저 묻는다
-  if (view === 'make') {
-    const dirty = editSnap !== null && JSON.stringify(current()) !== editSnap;
-    if (dirty && !await ask({ title: '변경한 내용을 버릴까요?', text: '발권하지 않은 내용은 사라집니다.', ok: '버리기', danger: true })) return;
-    return setView('tickets');
-  }
   // 티켓은 20장까지 둔다
   if (flights.length >= MAX_TICKETS) return ask({ title: `티켓은 ${MAX_TICKETS}장까지 만들 수 있습니다`, text: '새로 만들려면 가지고 있는 티켓을 먼저 삭제해 주세요.', cancel: '' });
   const d = new Date(), blank = { code: '', city: '', name: '', tz: '' };
@@ -2102,7 +2129,7 @@ if (f && fig) {
     }
     keys.push(frame(1, 1));
     issuing = true; untilt(); renderDock();
-    const settled = () => { issuing = false; renderDock(); };
+    const settled = () => { issuing = false; renderTicketActions(); };
     svg.animate(keys, { duration: 2200, easing: 'cubic-bezier(.32, 0, .3, 1)' }).finished.then(settled, settled);
   }
 }
@@ -2123,6 +2150,10 @@ async function tearTicket(id) {
   wrap.style.cssText = `position:fixed;z-index:50;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
   const svg = src.cloneNode(true); svg.removeAttribute('class'); svg.removeAttribute('data-flip');
   svg.style.cssText = 'display:block;width:100%;height:100%;overflow:visible';
+  // 복제본의 id를 새로 짓는다. 같은 id가 남아 있으면 무늬가 감춰 둔 원본의 정의를 따라가서, 원본과 함께 무늬가 사라진다
+  const tag = uid();
+  for (const n of svg.querySelectorAll('[id]')) n.id = `${n.id}-${tag}`;
+  for (const n of svg.querySelectorAll('*')) for (const a of [...n.attributes]) if (a.value.includes('url(#')) n.setAttribute(a.name, a.value.replace(/url\(#([^)]+)\)/g, `url(#$1-${tag})`));
   wrap.append(svg); document.body.append(wrap); fig.style.visibility = 'hidden';
   // 원래 그림을 한 무리로 묶어 마스크를 씌운다. 절취선 위(조각)는 마스크에서 늘 지켜, 물어도 조각은 먹히지 않는다
   const mid = `bite-${uid()}`, el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
