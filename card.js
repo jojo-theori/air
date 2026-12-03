@@ -613,12 +613,13 @@ function photoLayers(f) {
   const sid = `tt-${++SURFACE_ID}`, cid = `tt-${++SURFACE_ID}`, cx = p.clip ?? p.w * 0.25, M = `matrix(-1,0,0,1,${PASS.W},0)`, [wc, hc] = clipTint(p);
   const at = `translate(${p.cx},${p.cy}) rotate(${p.rot})`, rect = `x="${-p.w / 2}" y="${-p.h / 2}" width="${p.w}" height="${p.h}" rx="2"`;
   // 클립 자리(클립 좌표). 종이 윗변(조각의 윗변, 카드 좌표 KEPT_TOP)은 사진처럼 기울지 않으므로 가림은 카드 좌표에서 자른다.
-  // 앞에서는 바깥 고리(양옆 바깥 다리와 아래 굽이)가, 뒤에서는 안쪽 고리가 종이 윗변 아래에서 가려진다
+  // 앞에서는 바깥 고리(양옆 바깥 다리와 아래 굽이)가, 뒤에서는 안쪽 고리가 종이 윗변 아래에서 가려진다.
+  // 바깥 굽이를 가리는 칸은 가운데를 조금 낮춰, 안쪽 고리 밑의 그림자까지 잘라 먹지 않게 한다
   const tf = `${at} translate(${cx},${-p.h / 2 - PHOTO_DROP - CLIP_EDGE})`, kid = `tt-${++SURFACE_ID}`, mf = `tt-${++SURFACE_ID}`, mb = `tt-${++SURFACE_ID}`;
   const box = `x="-60" y="-60" width="${PASS.W + 120}" height="${PASS.H + 120}"`;
   const hide = (id, rects) => `<mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#FFF"/><g clip-path="url(#${kid})"><g transform="${tf}" fill="#000">${rects}</g></g></mask>`;
   const masks = `<clipPath id="${kid}"><rect x="-60" y="${KEPT_TOP}" width="${PASS.W + 120}" height="${PASS.H}"/></clipPath>` +
-    hide(mf, '<rect x="5.1" y="-5" width="12" height="80"/><rect x="-17" y="-5" width="10.9" height="80"/><rect x="-17" y="53.4" width="34" height="20"/>') +
+    hide(mf, '<rect x="5.1" y="-5" width="12" height="80"/><rect x="-17" y="-5" width="10.9" height="80"/><rect x="-17" y="53.4" width="11.5" height="20"/><rect x="5.5" y="53.4" width="11.5" height="20"/><rect x="-5.5" y="57.8" width="11" height="16"/>') +
     hide(mb, '<rect x="-6.1" y="-5" width="11.2" height="58.4"/>');
   const wire = m => `<g mask="url(#${m})"><g transform="${tf}" filter="url(#${cid})"><path d="${CLIP_PATH}" fill="none" stroke="${wc}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="${CLIP_PATH}" fill="none" stroke="${hc}" stroke-width="1" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
