@@ -187,7 +187,6 @@
     font-family: var(--font); font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted);
   }
   .seg button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-  #mode { margin-bottom: 8px; }
 
   .actions { display: flex; align-items: center; gap: 20px; margin-top: 10px; }
   .primary {
@@ -590,15 +589,16 @@
       </div>
 
       <div class="full">
-        <div class="seg req" id="mode">
-          <button type="button" data-mode="dur">비행시간</button>
-          <button type="button" data-mode="arr">도착 일시 (현지)</button>
-        </div>
+        <!-- 비행시간과 도착 일시는 함께 보인다. 한쪽을 고치면 다른 쪽이 바로 따라 계산된다 -->
+        <div class="label req">비행시간</div>
         <div class="pair" id="durFields">
           <div class="picker unit" data-unit="시간"><input id="durH" inputmode="numeric" maxlength="2" placeholder="0" aria-label="시간" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="durHMenu"><div class="menu nums" id="durHMenu" role="listbox" hidden></div></div>
           <div class="picker unit" data-unit="분"><input id="durM" inputmode="numeric" maxlength="2" placeholder="0" aria-label="분" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="durMMenu"><div class="menu nums" id="durMMenu" role="listbox" hidden></div></div>
         </div>
-        <div id="arrWrap" hidden><div class="dt pair" data-for="arr"><div class="picker"><button type="button" class="field" data-kind="date" aria-label="도착 일시 날짜"></button><div class="dpop" data-kind="date" hidden></div></div><div class="picker"><button type="button" class="field" data-kind="time" aria-label="도착 일시 시각"></button><div class="dpop time" data-kind="time" hidden></div></div><input id="arr" type="hidden"></div></div>
+      </div>
+      <div class="full">
+        <div class="label req">도착 일시 (현지)</div>
+        <div id="arrWrap"><div class="dt pair" data-for="arr"><div class="picker"><button type="button" class="field" data-kind="date" aria-label="도착 일시 날짜"></button><div class="dpop" data-kind="date" hidden></div></div><div class="picker"><button type="button" class="field" data-kind="time" aria-label="도착 일시 시각"></button><div class="dpop time" data-kind="time" hidden></div></div><input id="arr" type="hidden"></div></div>
       </div>
 
       </div>
@@ -798,9 +798,6 @@ function renderMake() {
     $(side + 'Hint').textContent = known ? [known.city, known.name].filter(Boolean).join(' ') : '';
     $(side + 'Custom').hidden = !a.code || !!known;
   }
-  $('durFields').hidden = f.mode !== 'dur';
-  $('arrWrap').hidden = f.mode !== 'arr';
-  for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.mode === f.mode);
   $('colors').innerHTML = TICKET_COLORS.map(k => `<button type="button" data-color="${k}" aria-pressed="${k === f.color}" aria-label="${k}" style="background:${THEMES[k].card}"></button>`).join('');
   const chips = (obj, key, label) => Object.keys(obj).map(k => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === (f[key] || Object.keys(obj)[0])}">${label(obj[k])}</button>`).join('');
   $('pattern').innerHTML = chips(TICKET_PATTERNS, 'pattern', x => x);
@@ -823,7 +820,7 @@ function fillForm() {
   $('toCity').value = f.to.city; $('toTz').value = f.to.tz;
   $('dep').value = f.dep; $('arr').value = f.arr;
   $('durH').value = f.durH; $('durM').value = f.durM;
-  syncDateFields();
+  syncDateFields(); syncTimes(f);
 }
 
 /* 내 티켓 */
@@ -1679,8 +1676,26 @@ $('form').addEventListener('input', e => {
   else if (id === 'toCity') f.to.city = v;
   else if (id === 'toTz') f.to.tz = v.trim();
   else if (id in f) f[id] = v;
+  // 마지막으로 고친 쪽(비행시간 / 도착 일시)이 기준이 되고, 다른 쪽은 그에 맞춰 다시 계산한다
+  if (id === 'durH' || id === 'durM') f.mode = 'dur';
+  if (id === 'arr') f.mode = 'arr';
+  syncTimes(f);
   refresh(false);
 });
+// 비행시간 ↔ 도착 일시: 기준이 아닌 쪽 칸을 지금 값으로 채운다. 계산할 수 없으면(공항이 아직 없으면) 그대로 둔다
+function syncTimes(f) {
+  try {
+    if (f.mode === 'dur') {
+      const { arr } = compute({ ...f, mode: 'dur' }), p = parts(arr, f.to.tz);
+      f.arr = `${p.y}-${pad(p.m)}-${pad(p.d)}T${hm(p)}`;
+      if ($('arr').value !== f.arr) { $('arr').value = f.arr; syncDateFields(); }
+    } else {
+      const { min } = compute(f); f.durH = Math.floor(min / 60); f.durM = min % 60;
+      if (document.activeElement !== $('durH')) $('durH').value = f.durH;
+      if (document.activeElement !== $('durM')) $('durM').value = f.durM;
+    }
+  } catch {}
+}
 
 /* 일시 고르기: 날짜 칸은 달력을, 시각 칸은 시간 휠을 연다 */
 const dateFields = [];
@@ -1827,18 +1842,6 @@ for (const side of ['from', 'to']) {
 
 $('form').addEventListener('compositionend', e => e.target.dispatchEvent(new Event('input', { bubbles: true })));
 
-$('mode').addEventListener('click', e => {
-  const m = e.target.closest('button')?.dataset.mode; if (!m) return;
-  const f = current();
-  // 넘어가는 쪽은 늘 지금 입력한 값에 맞춰 둔다. 비행시간 → 도착 일시, 도착 일시 → 비행시간
-  if (m === 'arr' && f.mode === 'dur') {
-    try { const { arr } = compute({ ...f, mode: 'dur' }); const p = parts(arr, f.to.tz); f.arr = `${p.y}-${pad(p.m)}-${pad(p.d)}T${hm(p)}`; } catch {}
-  }
-  if (m === 'dur' && f.mode === 'arr') {
-    try { const { min } = compute(f); f.durH = Math.floor(min / 60); f.durM = min % 60; } catch {}
-  }
-  f.mode = m; refresh(true);
-});
 
 $('lang').addEventListener('click', () => {
   LANG = LANG === 'en' ? 'ko' : 'en'; store.set('flights.lang', LANG); refresh(false);
