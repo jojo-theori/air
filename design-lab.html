@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airclip · 디자인 랩</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-16%20-16%2032%2032%22%3E%3Crect%20x%3D%22-16%22%20y%3D%22-16%22%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2317191C%22/%3E%3Cpath%20transform%3D%22rotate%28-45%29%20scale%281.05%29%22%20fill%3D%22%23FFFFFF%22%20d%3D%22M11%2C0%20C11%2C-1.2%209%2C-1.8%207%2C-1.8%20L2%2C-1.8%20L-3%2C-9%20L-5.5%2C-9%20L-2.5%2C-1.8%20L-7%2C-1.8%20L-9%2C-4.5%20L-10.8%2C-4.5%20L-9.6%2C0%20L-10.8%2C4.5%20L-9%2C4.5%20L-7%2C1.8%20L-2.5%2C1.8%20L-5.5%2C9%20L-3%2C9%20L2%2C1.8%20L7%2C1.8%20C9%2C1.8%2011%2C1.2%2011%2C0%20Z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="tear.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #E4E7EB; color: #0F1115; letter-spacing: -0.02em; word-break: keep-all;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 13px; line-height: 18px;
+  }
+  .lab-head {
+    position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 28px;
+    background: rgba(228, 231, 235, .94); backdrop-filter: blur(8px); border-bottom: 1px solid #D3D7DC;
+  }
+  .lab-title { font-size: 15px; line-height: 20px; font-weight: 800; color: #0F1115; }
+  .pill {
+    padding: 4px 11px; border: 1px solid #D3D7DC; border-radius: 999px; background: none; cursor: pointer; text-decoration: none;
+    font-family: inherit; font-size: 12.5px; line-height: 16px; font-weight: 600; letter-spacing: -0.02em; color: #0F1115;
+  }
+  .pill:hover { border-color: #0F1115; }
+  .pill[aria-pressed="true"] { background: #0F1115; border-color: #0F1115; color: #FFFFFF; }
+  .lab-head .spacer { flex: 1; }
+  .globe { display: inline-flex; align-items: center; gap: 6px; }
+  main { padding: 0 28px 64px; }
+  .sec { padding-top: 28px; }
+  .sh { margin: 0 0 16px; font-size: 20px; line-height: 26px; font-weight: 800; color: #0F1115; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, min(407px, 100%)); gap: 20px 40px; }
+  .tl { margin-bottom: 8px; font-size: 12px; line-height: 17px; color: #57606A; }
+  .tl b { font-size: 13px; line-height: 17px; font-weight: 800; color: #0F1115; }
+  .tl .cur { font-size: 13px; line-height: 17px; font-weight: 800; color: #0B99FF; }
+  .tile { padding: 32px; border-radius: 6px; background: #EEF0F3; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+  .tile.cur { outline: 2px solid rgba(11, 153, 255, .35); outline-offset: -2px; }
+  .tile svg { display: block; max-width: 100%; height: auto; }
+  .lab-head .sep { width: 1px; height: 16px; background: #D3D7DC; }
+  /* 기내 시안: 휴대폰 한 화면 크기 */
+  .phone { position: relative; width: 375px; max-width: 100%; height: 760px; overflow: hidden; }
+  .phone canvas { position: absolute; inset: 0; width: 375px; height: 760px; }
+  .phone .clock { position: absolute; top: 104px; left: 0; right: 0; text-align: center; font-size: 40px; line-height: 48px; font-weight: 600; color: #17191C; font-variant-numeric: tabular-nums; }
+  .phone.dark .clock { color: #FFFFFF; }
+  .phone .ticket { position: absolute; top: 196px; left: 16px; }
+  .phone.bare .ticket { display: none; }
+  .tearbox { display: flex; justify-content: center; }
+  @media (max-width: 1100px) { .lab-head { padding: 10px 16px; } main { padding: 0 16px 48px; } .tile { padding: 16px; } }
+  @media (max-height: 640px) { .lab-head { position: static; } }
+</style>
+</head>
+<body>
+<div class="lab-head">
+  <span class="lab-title">Airclip · 디자인 랩</span>
+  <span id="tabs"></span>
+  <span class="sep"></span>
+  <span id="flights"></span>
+  <span id="extra"></span>
+  <span class="spacer"></span>
+  <button class="pill globe" id="lang" aria-label="카드 언어 바꾸기"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="2.7" ry="6.2"/><path d="M1.8 8h12.4"/></svg><span id="langName"></span></button>
+  <a class="pill" href="index.html">편집으로 돌아가기</a>
+</div>
+<main id="main"></main>
+
+<script src="card.js"></script>
+<script src="cabin.js"></script>
+<script src="tear.js"></script>
+<script src="toss.js"></script>
+<script>
+const mk = (no, airline, a, b, dep, durH, durM) =>
+  ({ no, airline, from: { ...AIRPORTS[a] }, to: { ...AIRPORTS[b] }, dep, mode: 'dur', durH, durM, arr: '' });
+const FLIGHTS = [
+  mk('KE081', '대한항공', 'ICN', 'JFK', '2026-12-16T10:00', 14, 0),
+  mk('UA926', '유나이티드항공', 'SFO', 'FRA', '2026-07-05T14:25', 11, 5),
+  mk('QR647', '카타르항공', 'KTM', 'DOH', '2026-12-05T20:15', 5, 10),
+  mk('KE1203', '대한항공', 'GMP', 'CJU', '2026-12-05T07:05', 1, 10),
+];
+
+const SYSTEM_FONT = FONT;
+const withFont = name => `"${name}", ${SYSTEM_FONT}`;
+const SECTIONS = [
+  {
+    title: '서체 — 카드 글자에 쓰는 서체 (English로 두고 비교)',
+    tiles: [
+      { cur: true, desc: '맥 시스템 서체' },
+      { font: withFont('ABC Areal Variable'), code: 'T1', name: 'ABC Areal', desc: '설치된 가변 서체' },
+      { font: withFont('ABC Areal Mono Variable'), code: 'T2', name: 'ABC Areal Mono', desc: '고정폭. 시각 열이 서체 자체로 맞춰짐' },
+    ],
+  },
+  {
+    title: '시차 위치 — 세로 시계에서 두 열의 차이를 어디에 적는지',
+    tiles: [
+      { v: 'zones:num', cur: true, desc: '세로 시계 위 한 줄. 양 끝에 시간대, 가운데에 시차 숫자' },
+      { v: 'stem:label', code: 'P8', name: '점선 끝 글자', desc: '출발점에서 위로 점선을 올리고 그 끝에 시차 (−14)' },
+      { v: 'bracket:label', code: 'P7', name: '점선 꺾쇠', desc: '글자 양옆에서 두 출발 시각으로 내려오는 꺾쇠' },
+      { v: 'arrow:label', code: 'P6', name: '점선 화살표', desc: '글자 뒤로 좌우를 향하는 점선 화살표' },
+      { v: 'line:label', code: 'P1', name: '점선 연결', desc: '두 출발 시각을 출발점 높이에서 점선으로 잇고 그 위에 표기' },
+      { v: 'arc:label', code: 'P2', name: '점선 호', desc: '두 출발 시각 위로 호를 걸치고 꼭대기에 표기' },
+    ],
+  },
+  {
+    title: '시차 표기 — 점선 끝에 올리는 글자',
+    tiles: [
+      { v: 'stem:label', cur: true, desc: '시차 (−14)' },
+      { v: 'stem:icon', code: 'F3', name: '시계 아이콘', desc: '시계 아이콘과 숫자' },
+      { v: 'stem:hr', code: 'F2', name: 'hr 단위', desc: '숫자 뒤에 단위' },
+      { v: 'stem:num', code: 'F1', name: '숫자만', desc: '부호와 숫자' },
+    ],
+  },
+];
+
+// 주제 탭: 한 번에 한 주제만 보인다
+const TABS = [['ticket', '티켓'], ['cabin', '창밖 풍경'], ['tear', '절취선'], ['toss', '삭제']];
+let tab = new URLSearchParams(location.search).get('tab'); if (!TABS.some(t => t[0] === tab)) tab = 'ticket';
+let current = 0;
+
+// 기내 창문: 같은 비행의 같은 순간을 모든 시안에 그린다
+const CABIN = [
+  { scene: 'photo', cur: true, desc: '필름 사진. 대기 원근, 뭉게구름 무늬, 필름 낟알과 가장자리 어둠' },
+  { scene: 'soft', code: 'S1', name: '그라데이션', desc: '부드러운 그라데이션과 타원 구름' },
+  { scene: 'poster', code: 'S2', name: '포스터', desc: '단색 띠로 나눈 하늘과 또렷한 구름 능선. 인쇄물 같은 낟알' },
+  { scene: 'wash', code: 'S3', name: '수채화', desc: '종이에 번진 물감. 띠의 가장자리가 울퉁불퉁하고 겹친 곳이 진하다' },
+  { scene: 'line', code: 'S4', name: '선화', desc: '종이 위에 펜 하나. 면 없이 선과 빗금만' },
+  { scene: 'pixel', code: 'S5', name: '픽셀', desc: '굵은 격자와 점묘. 옛 게임 화면' },
+];
+const MOMENTS = [['ground', '지상'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']];
+let moment = 'dusk', seat = 'left', dim = false, drift = 0;
+// 이 비행에서 그 순간에 가장 가까운 진행률을 찾는다
+function momentAt(f, t, m) {
+  if (m === 'ground') return 0;
+  const want = m === 'day' ? 40 : m === 'dusk' ? 1.5 : -30; let best = 0.5, gap = Infinity;
+  for (let k = 8; k <= 92; k++) { const d = Math.abs(Cabin.state(f, t, k / 100).e - want); if (d < gap) { gap = d; best = k / 100; } }
+  return best;
+}
+// 기내 탭의 창들을 그린다. 구름이 흐르는 모습까지 보이도록 계속 다시 그린다
+function paint() {
+  const f = FLIGHTS[current], t = compute(f), p = momentAt(f, t, moment);
+  for (const cv of document.querySelectorAll('canvas.scene')) Cabin.draw(cv, f, t, p, seat, drift, { look: 'real', w: 343, h: 300, cy: 128, clear: true, dim, scene: cv.dataset.scene });
+}
+let lastPaint = 0;
+requestAnimationFrame(function loop(ts) { if (tab === 'cabin') { drift += Math.min(100, ts - lastPaint) / 1000; paint(); } lastPaint = ts; requestAnimationFrame(loop); });
+// 절취선: 직접 그어 보는 시안. 뜯긴 뒤 잠시 있다가 다시 붙는다
+const TEARS = [
+  { style: 'paper', cur: true, desc: '종이 찢기. 그은 데까지만 아래 조각이 접혀 처지고 종이 부스러기가 떨어진다' },
+  { style: 'sparks', code: 'C1', name: '불꽃', desc: '금빛 선과 불꽃. 다 그으면 한 번 터진다' },
+  { style: 'cut', code: 'C2', name: '빛줄기', desc: '차가운 빛의 가는 선과 작은 점. 불꽃 없이 깔끔하다' },
+  { style: 'confetti', code: 'C3', name: '색종이', desc: '긋는 동안은 조용한 선 하나, 다 그으면 색종이가 터진다' },
+];
+
+// 삭제: 앱에서는 그때그때 무작위로 고르는 방식들을 하나씩 틀어 본다
+const TOSSES = [
+  { run: 'plane', cur: true, desc: '종이비행기. 모서리를 두 번 접고, 반으로 접고, 날개를 내려 접었다가 편 다트 모양으로 날아간다 (열 번에 일곱 번)' },
+  { run: 'halves', cur: true, desc: '반으로 접기. 반 접고, 또 반 접고, 다섯 번이나 여섯 번 접힌 뭉치가 툭 떨어진다 (열 번에 세 번)' },
+  { run: 'halves', stub: true, cur: true, desc: '보관한 위 조각. 늘 반으로 접어 떨어뜨린다' },
+];
+let tossing = false;
+// 시안마다 서체를 바꿔 그린 뒤 원래 서체로 되돌린다
+function draw(t) {
+  FONT = t.font || SYSTEM_FONT;
+  try { return buildSvg(FLIGHTS[current], 'pass', 'light', false, t.v); } finally { FONT = SYSTEM_FONT; }
+}
+const label = t => `<div class="tl">${t.cur ? '<span class="cur">현재</span>' : `<b>${t.code} · ${t.name}</b>`} ${t.desc}</div>`;
+const pills = (list, on, key) => list.map(([id, name]) => `<button class="pill" data-${key}="${id}" aria-pressed="${id === on}">${name}</button>`).join(' ');
+function render() {
+  const f = FLIGHTS[current];
+  document.getElementById('tabs').innerHTML = pills(TABS, tab, 'tab');
+  document.getElementById('flights').innerHTML = FLIGHTS.map((x, i) =>
+    `<button class="pill" data-i="${i}" aria-pressed="${i === current}">${x.from.code} → ${x.to.code}</button>`).join(' ');
+  document.getElementById('extra').innerHTML = tab !== 'cabin' ? '' :
+    `<span class="sep"></span> ${pills(MOMENTS, moment, 'moment')} <span class="sep"></span> ${pills([['left', '왼쪽 창가'], ['right', '오른쪽 창가']], seat, 'seat')} <span class="sep"></span> <button class="pill" data-dim="1" aria-pressed="${dim}">불 끄기</button>`;
+  document.getElementById('langName').textContent = LANG === 'en' ? 'English' : '한국어';
+  const main = document.getElementById('main');
+  if (tab === 'ticket') {
+    main.innerHTML = SECTIONS.map(sec => `
+      <section class="sec">
+        <h2 class="sh">${sec.title}</h2>
+        <div class="grid">${sec.tiles.map(t => `<div>${label(t)}<div class="tile${t.cur ? ' cur' : ''}">${draw(t)}</div></div>`).join('')}</div>
+      </section>`).join('');
+  } else if (tab === 'cabin') {
+    main.innerHTML = `<section class="sec"><h2 class="sh">창밖 풍경 — 같은 비행의 같은 순간을 그리는 방식</h2>
+      <div class="grid">${CABIN.map(t => `<div>${label(t)}<div class="tile${t.cur ? ' cur' : ''}"${dim ? ' style="background:#14151C"' : ''}><canvas class="scene" data-scene="${t.scene}" style="display:block;width:343px;max-width:100%;height:300px"></canvas></div></div>`).join('')}</div></section>`;
+    paint();
+  } else if (tab === 'toss') {
+    const colors = ['blue', 'pink', 'orange'];
+    main.innerHTML = `<section class="sec"><h2 class="sh">삭제 — 티켓을 버리는 방식. 타일을 누르면 재생된다</h2>
+      <div class="grid">${TOSSES.map((t, k) => `<div>${label(t)}<div class="tile" data-toss="${k}" style="cursor:pointer"><figure style="margin:0">${buildSvg({ ...f, id: 'lab' + k, color: colors[k], kept: !!t.stub }, 'pass', 'light', false)}</figure></div></div>`).join('')}</div></section>`;
+  } else {
+    const ticket = buildSvg(f, 'pass', 'light', false);
+    main.innerHTML = `<section class="sec"><h2 class="sh">절취선 — 끝에서 끝까지 직접 그어 보는 효과</h2>
+      <div class="grid">${TEARS.map(t => `<div>${label(t)}<div class="tile${t.cur ? ' cur' : ''}"><div class="tearbox tearing" data-style="${t.style}"><div class="art"><div class="half top">${ticket}</div><div class="half bottom">${ticket}</div></div></div></div></div>`).join('')}</div></section>`;
+    for (const box of main.querySelectorAll('.tearbox')) Tear.attach(box, {
+      can: () => !box.querySelector('.art').classList.contains('torn'),
+      style: () => box.dataset.style,
+      tint: () => ({ card: THEMES.light.card, text: THEMES.light.text }),
+      done: () => { const art = box.querySelector('.art'); art.classList.add('torn'); setTimeout(() => art.classList.remove('torn'), 1700); },
+    });
+  }
+}
+// 삭제 탭: 타일을 누르면 그 방식으로 버려지고, 끝나면 티켓이 다시 놓인다
+document.getElementById('main').addEventListener('click', async e => {
+  const tile = e.target.closest('[data-toss]'); if (!tile || tossing) return;
+  const t = TOSSES[tile.dataset.toss], fig = tile.querySelector('figure'), f = { ...FLIGHTS[current], color: ['blue', 'pink', 'orange'][tile.dataset.toss] };
+  tossing = true;
+  await (t.run === 'plane' ? paperPlane(fig, f, () => {}) : paperHalves(fig, f, !!t.stub));
+  fig.style.visibility = ''; fig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+  tossing = false;
+});
+document.querySelector('.lab-head').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.tab) { tab = d.tab; history.replaceState(null, '', `?tab=${tab}`); scrollTo(0, 0); }
+  else if (d.i !== undefined) current = Number(d.i);
+  else if (d.moment) moment = d.moment;
+  else if (d.seat) seat = d.seat;
+  else if (d.dim) dim = !dim;
+  else return;
+  render();
+});
+document.getElementById('lang').addEventListener('click', () => {
+  LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem('lab.lang', LANG); } catch {} render();
+});
+try { LANG = localStorage.getItem('lab.lang') || 'ko'; } catch {}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "air",
+  "compatibility_date": "2026-12-01",
+  // 정적 파일만 내보낸다. 폴더 그대로가 사이트다 (.assetsignore 에 적힌 것은 빼고)
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "air.umjo.me", "custom_domain": true }]
+}
