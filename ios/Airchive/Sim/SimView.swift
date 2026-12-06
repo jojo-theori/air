@@ -45,6 +45,13 @@ struct SimView: View {
                     .frame(width: Self.W, height: Self.sceneH, alignment: .topLeading)
                     .scaleEffect(fit, anchor: .top)
                     .frame(width: Self.W * fit, height: Self.sceneH * fit, alignment: .top)
+                    // 체크인하는 티켓이 날아와 앉을 자리를 알린다. 날아오는 동안에는 진짜 티켓을 감춰 둔다
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { r in
+                        // 화면을 떠나며 티켓을 내려놓으면 빈 칸의 자리가 틀어진다. 돌아가는 티켓의 출발점이 흔들리지 않게 그때는 두고 간다
+                        guard sim.flight != nil else { return }
+                        app.simFrame = CGRect(x: r.minX, y: r.minY, width: Self.W * fit, height: Self.H * fit)
+                    }
+                    .opacity(app.hopping == nil ? 1 : 0)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)

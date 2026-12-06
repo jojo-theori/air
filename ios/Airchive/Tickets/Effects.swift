@@ -114,6 +114,8 @@ struct BiteCard: View {
     @StateObject private var sim = BiteCard.plan()
     @State private var start = Date()
     private static let settle = Bezier(0.45, 0.05, 0.25, 1)
+    /// 부스러기가 날아가는 거리(옆으로 약 85, 아래로 약 180)를 담는 캔버스 여백
+    private static let pad: CGFloat = 90, fall: CGFloat = 200
 
     private static func plan() -> Sim {
         let W = Double(TicketRenderer.W), H = Double(TicketRenderer.H), ny = Double(TicketRenderer.ny)
@@ -193,6 +195,8 @@ struct BiteCard: View {
             let lift = t > sim.end ? Self.settle(min(1, (t - sim.end) / 0.9)) * Double(TicketRenderer.keptTop) : 0
             Canvas { ctx, size in
                 step(t)
+                // 부스러기는 카드 밖으로 떨어진다. 캔버스는 넉넉히 잡고 카드는 여백만큼 안쪽에 그린다
+                ctx.translateBy(x: Self.pad, y: Self.pad)
                 ctx.scaleBy(x: k, y: k)
                 ctx.translateBy(x: 0, y: lift)
                 let W = TicketRenderer.W, H = TicketRenderer.H, ny = TicketRenderer.ny
@@ -214,7 +218,10 @@ struct BiteCard: View {
                     ctx.fill(Path(CGRect(x: -f.s / 2, y: -f.s / 2, width: f.s, height: f.s * 0.7)).applying(m), with: .color(paper.opacity(min(1, f.life * 1.6))))
                 }
             }
-            .frame(width: width, height: h)
+            .frame(width: width + Self.pad * 2, height: h + Self.pad + Self.fall)
+            // 자리는 카드 크기만큼만 차지한다
+            .padding(.horizontal, -Self.pad).padding(.top, -Self.pad).padding(.bottom, -Self.fall)
+            .allowsHitTesting(false)
         }
         .task {
             try? await Task.sleep(for: .seconds(sim.end + 0.9))

@@ -318,8 +318,9 @@ struct EditorView: View {
         let f = app.draft
         Image(uiImage: TicketRenderer.image(f, .look))
             .resizable()
-            .aspectRatio(TicketRenderer.W / TicketRenderer.H, contentMode: .fit)
-            .frame(width: 150)
+            // 꾸미기 견본은 티켓이 아니라 220×140 가로 조각이다
+            .aspectRatio(220 / 140, contentMode: .fit)
+            .frame(width: 220)
             .shadow(color: Color(hex: 0x0F1115, alpha: 0.14), radius: 14, y: 10)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)

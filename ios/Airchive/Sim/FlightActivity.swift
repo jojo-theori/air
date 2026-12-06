@@ -21,6 +21,14 @@ enum FlightActivity {
         Task { await current.update(.init(state: state, staleDate: nil)) }
     }
 
+    /// 앱이 비행 중에 꺼졌다 다시 켜지면 붙잡고 있던 액티비티를 잃는다. 남은 것은 모두 내린다
+    static func endOrphans() {
+        guard current == nil else { return }
+        for a in Activity<FlightActivityAttributes>.activities {
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
     static func end() {
         guard let a = current else { return }
         current = nil

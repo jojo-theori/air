@@ -482,6 +482,8 @@ private final class Ticker: NSObject {
         CATransaction.commit()
         // 디스플레이 링크가 대상을 붙잡고 있으므로 끝날 때까지 살아 있다
         let link = CADisplayLink(target: ticker, selector: #selector(fire(_:)))
+        // 120Hz 화면에서는 120프레임으로 접는다
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         ticker.link = link
     }

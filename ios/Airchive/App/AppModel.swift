@@ -2,6 +2,15 @@ import SwiftUI
 
 enum Screen: Equatable { case tickets, make, sim }
 
+/// 화면을 건너가는 티켓. 앞 화면의 티켓 자리에서 다음 화면의 티켓 자리로 옮겨 간다
+struct TicketHop: Equatable {
+    enum Spot: Equatable { case center, sim, title }
+    let id: String
+    let from: Spot
+    let to: Spot
+    let nonce = UUID()
+}
+
 /// 화면 사이를 오가는 상태. 티켓 자체는 Store가 가진다
 @Observable
 final class AppModel {
@@ -24,6 +33,10 @@ final class AppModel {
     var hidden: Set<String> = []
     /// 캐러셀 가운데 카드가 놓인 자리(화면 좌표)
     var centerFrame: CGRect = .zero
+    /// 비행 화면에서 티켓이 놓인 자리(화면 좌표)
+    var simFrame: CGRect = .zero
+    /// 화면을 건너가는 중인 티켓. 건너가는 동안 양쪽 화면의 그 티켓은 감춰 둔다
+    var hopping: TicketHop?
     /// 원상복구(자라나기)와 비행 완료(베어 먹기)가 진행 중인 티켓
     var regrowing: String?
     var biting: String?
@@ -39,6 +52,20 @@ final class AppModel {
 
     func go(_ s: Screen) {
         withAnimation(Bezier.out.animation(0.42)) { screen = s }
+    }
+
+    /// 티켓 한 장을 다음 화면의 자리로 옮기며 화면을 바꾼다
+    private func go(_ s: Screen, carrying id: String, from: TicketHop.Spot, to: TicketHop.Spot) {
+        hidden.insert(id)
+        busy = true
+        hopping = TicketHop(id: id, from: from, to: to)
+        go(s)
+    }
+
+    func hopped() {
+        if let id = hopping?.id { hidden.remove(id) }
+        hopping = nil
+        busy = false
     }
 
     // MARK: 편집
@@ -59,12 +86,22 @@ final class AppModel {
         draft = f
         draftOriginal = f
         draftIsNew = false
-        go(.make)
+        // 티켓이 줄어들며 편집 화면의 제목 자리로 접혀 들어간다
+        go(.make, carrying: id, from: .center, to: .title)
     }
 
     func closeEditor() {
-        guard draft != draftOriginal else { go(.tickets); return }
-        ask(ConfirmRequest(title: "변경한 내용을 버릴까요?", text: "발권하지 않은 내용은 사라집니다.", ok: "버리기", danger: true) { [weak self] in self?.go(.tickets) })
+        guard draft != draftOriginal else { leaveEditor(); return }
+        ask(ConfirmRequest(title: "변경한 내용을 버릴까요?", text: "발권하지 않은 내용은 사라집니다.", ok: "버리기", danger: true) { [weak self] in self?.leaveEditor() })
+    }
+
+    /// 고치던 티켓은 제목 자리에서 다시 펼쳐져 캐러셀 가운데로 돌아간다
+    private func leaveEditor() {
+        if !draftIsNew, store.flight(draftOriginal.id) != nil, carId == draftOriginal.id {
+            go(.tickets, carrying: draftOriginal.id, from: .title, to: .center)
+        } else {
+            go(.tickets)
+        }
     }
 
     /// 발권하면 내 티켓으로 돌아와, 완성된 티켓이 발권구에서 인쇄되어 나온다
@@ -109,6 +146,18 @@ final class AppModel {
     func checkIn() {
         guard let f = centerFlight, !busy, TimeCalc.ready(f), !f.kept else { return }
         sim.load(f)
-        go(.sim)
+        // 가운데 티켓이 그대로 비행 화면의 자리로 옮겨 간다
+        go(.sim, carrying: f.id, from: .center, to: .sim)
+    }
+
+    /// 절취선을 긋기 전이면 티켓이 캐러셀 가운데로 돌아간다. 뜯은 뒤에는 남은 조각이 달라 그냥 넘어간다
+    func leaveSim() {
+        if sim.stage == .ready, let id = sim.flightId, store.flight(id) != nil {
+            carId = id
+            go(.tickets, carrying: id, from: .sim, to: .center)
+        } else {
+            go(.tickets)
+        }
+        sim.unload()
     }
 }

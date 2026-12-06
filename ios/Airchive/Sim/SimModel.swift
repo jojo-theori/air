@@ -41,7 +41,10 @@ final class SimModel {
     @ObservationIgnored var gazeGoal = CGPoint.zero
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval = 0
-    @ObservationIgnored private var beat = 0
+    /// 비행 진행은 벽시계로 잰다. 화면을 끄거나 앱을 내려 둔 동안에도 비행은 흘러가야 한다
+    @ObservationIgnored private var wall: Date?
+    /// 구름을 마지막으로 다시 그린 뒤 흐른 시간(초)
+    @ObservationIgnored private var sky = 0.0
     /// 손가락으로 끄는 동안에는 기기 기울기 대신 손가락을 바라본다
     @ObservationIgnored var dragging = false
 
@@ -135,6 +138,8 @@ final class SimModel {
         guard link == nil else { return }
         last = 0
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        // 창 덮개, 조명, 남은 조각의 시선은 120Hz 화면에서 120프레임으로 따라간다
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         l.add(to: .main, forMode: .common)
         link = l
         Motion.shared.start()
@@ -152,11 +157,14 @@ final class SimModel {
         let dt = last == 0 ? 1.0 / 60 : min(0.1, l.timestamp - last)
         last = l.timestamp
         var redraw = false
-        beat &+= 1
 
+        if !playing { wall = nil }
         if playing, let time {
-            let total = Double(time.min) * 60
-            progress = min(1, progress + dt * Double(speed) / max(1, total))
+            let total = Double(time.min) * 60, now = Date()
+            // 프레임 간격(dt)은 0.1초로 묶여 있어 백그라운드에 있던 시간을 잃는다. 진행은 실제로 흐른 시간만큼 더한다
+            let elapsed = wall.map { max(0, now.timeIntervalSince($0)) } ?? dt
+            wall = now
+            progress = min(1, progress + elapsed * Double(speed) / max(1, total))
             // 구름은 재생 중에만 흘러간다. 배속이 높을수록 조금 더 빨리 흐른다
             drift += dt * (1 + log2(Double(speed)) * 0.6)
             let left = Int((total * (1 - progress)).rounded())
@@ -167,8 +175,9 @@ final class SimModel {
                 syncSideEffects()
                 FlightActivity.update(activityState())
             }
-            // 구름은 천천히 흐르므로 세 프레임에 한 번만 다시 그린다
-            if beat % 3 == 0 || progress >= 1 { redraw = true }
+            // 구름은 천천히 흐르므로 1/20초에 한 번만 다시 그린다. 프레임 수로 세면 120Hz 화면에서 두 배로 그리게 된다
+            sky += dt
+            if sky >= 1.0 / 20 || progress >= 1 { sky = 0; redraw = true }
         }
 
         // 창 덮개: 목표만 바꾸고, 실제 높이는 매 프레임 목표를 향해 따라간다

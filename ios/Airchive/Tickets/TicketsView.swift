@@ -22,13 +22,17 @@ struct TicketsView: View {
                 } else if store.listMode == .grid {
                     wall
                 } else {
-                    // 짧은 화면에서는 티켓을 줄여 한 화면에 들어오게 한다(70%까지)
+                    // 가운데 티켓은 원래 크기의 80%로 두어 양옆 티켓이 보이게 한다. 짧은 화면에서는 한 화면에 들어오게 더 줄인다
                     let rest: CGFloat = 8 + 38 + 14 + 40 + 16 + 14 + 44 + 110
-                    let fit = max(0.7, min(1, (geo.size.height - rest) / TicketRenderer.H))
+                    let fit = max(0.62, min(Self.peek, (geo.size.height - rest) / TicketRenderer.H))
+                    // 버튼-티켓-버튼 묶음은 로고와 아래 버튼 줄 사이의 세로 가운데에 선다
+                    Spacer(minLength: 0)
                     topBar.frame(width: TicketRenderer.W * fit).opacity(moving ? 0 : 1).padding(.bottom, 16)
                     carousel(width: geo.size.width, fit: fit)
                     bottomBar.frame(width: TicketRenderer.W * fit).opacity(moving ? 0 : 1).padding(.top, 14)
                     Spacer(minLength: 0)
+                    // 아래 버튼 줄(높이 60, 아래 여백 10)이 덮는 자리에, 로고 아래 여백(14)만큼 더 비워 위아래로 보이는 간격을 맞춘다
+                    Color.clear.frame(height: 70 + 14)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -106,18 +110,33 @@ struct TicketsView: View {
 
     // MARK: 캐러셀
 
-    /// 가운데 한 장이 크게 보이고 양옆은 비스듬히 물러난다
+    /// 가운데 티켓의 크기(원래 크기 대비). 남는 폭으로 양옆 티켓이 보인다
+    private static let peek: CGFloat = 0.8
+    /// 티켓 사이 간격
+    private static let gap: CGFloat = 12
+
+    /// 가운데 한 장이 크게 보이고, 양옆 티켓은 조금 작고 흐리게 가장자리에 걸쳐 보인다
     private func carousel(width: CGFloat, fit: CGFloat) -> some View {
         @Bindable var app = app
         let cardW = TicketRenderer.W * fit, cardH = TicketRenderer.H * fit
-        return ScrollView(.horizontal) {
-            HStack(spacing: -20) {
-                ForEach(store.flights) { f in
-                    card(f, width: cardW, containerW: width)
-                        .id(f.id)
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: Self.gap) {
+                    ForEach(store.flights) { f in
+                        card(f, width: cardW, containerW: width, step: cardW + Self.gap)
+                            .id(f.id)
+                            // 가운데 카드가 기울거나 뜯길 때 옆 카드 밑으로 들어가지 않게 맨 위에 둔다
+                            .zIndex(f.id == app.carId ? 1 : 0)
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            // 화면이 새로 그려질 때 scrollPosition의 첫 값은 무시되어 첫 장에 머문다(발권·보관 직후).
+            // 배치가 끝난 다음 가운데 카드로 한 번 맞춘다
+            .onAppear {
+                guard let id = app.carId else { return }
+                DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
+            }
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, max(0, (width - cardW) / 2), for: .scrollContent)
@@ -136,7 +155,7 @@ struct TicketsView: View {
     }
 
     @ViewBuilder
-    private func card(_ f: Flight, width cardW: CGFloat, containerW: CGFloat) -> some View {
+    private func card(_ f: Flight, width cardW: CGFloat, containerW: CGFloat, step: CGFloat) -> some View {
         let center = f.id == app.carId
         let tilt = center && !app.busy ? (x: Motion.shared.x, y: Motion.shared.y) : (x: 0.0, y: 0.0)
         Group {
@@ -157,15 +176,14 @@ struct TicketsView: View {
         .rotation3DEffect(.degrees(-tilt.y * 10), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
         .opacity(app.hidden.contains(f.id) ? 0 : 1)
         .visualEffect { content, proxy in
-            // 기울기와 축소는 그림에만 준다. 자리는 그대로여서 넘기는 동안 멈출 자리가 흔들리지 않는다
+            // 축소와 흐림은 그림에만 준다. 자리는 그대로여서 넘기는 동안 멈출 자리가 흔들리지 않는다
             // 보이는 칸의 가운데에서 얼마나 떨어져 있는지(카드 한 장 간격이 1)
             let view = proxy.bounds(of: .scrollView(axis: .horizontal)) ?? CGRect(x: 0, y: 0, width: proxy.size.width, height: 1)
-            let d = (proxy.size.width / 2 - view.midX) / max(1, cardW - 20)
-            let a = abs(d) < 0.02 ? 0 : max(-2.6, min(2.6, d)), far = min(abs(a), 2.2)
+            let d = (proxy.size.width / 2 - view.midX) / max(1, step)
+            let a = abs(d) < 0.02 ? 0 : min(abs(d), 2), near = min(a, 1)
             return content
-                .rotation3DEffect(.degrees(-a * 34), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
-                .scaleEffect(1 - far * 0.15)
-                .opacity(1 - far * 0.24)
+                .scaleEffect(1 - a * 0.08)
+                .opacity(1 - near * 0.3)
         }
         .contentShape(Rectangle())
         .onTapGesture { tap(f) }

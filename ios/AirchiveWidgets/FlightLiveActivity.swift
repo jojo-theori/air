@@ -31,6 +31,8 @@ struct FlightLiveActivity: Widget {
                         RemainingText(state: s, size: 20)
                         Text(s.arrived ? "도착" : a.diffText).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
+                    // 타이머 글자는 남은 폭을 다 차지해 양옆 공항 코드를 밀어내므로 폭을 묶어 둔다
+                    .frame(maxWidth: 110)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     FlightBar(state: s).padding(.horizontal, 6).padding(.top, 4)
