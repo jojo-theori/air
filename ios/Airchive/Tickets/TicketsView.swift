@@ -9,6 +9,12 @@ struct TicketsView: View {
     @State private var sharing: URL?
     /// 가운데 카드가 움직이는 동안에는 버튼 줄이 잠깐 사라진다
     @State private var moving = false
+    /// 캐러셀이 가운데 카드에 자리를 잡은 뒤에야 보인다. 그 전에 그리면 첫 장에서 건너뛰는 한 프레임이 보인다
+    @State private var settled = false
+
+    /// 캐러셀과 격자를 오갈 때: 앞의 것이 먼저 다 사라진 다음에 새것으로 바꿔 떠오르게 한다. 둘이 겹쳐 보이는 순간이 없다
+    @State private var shown: ListMode?
+    @State private var veil = 1.0
 
     private var store: Store { app.store }
 
@@ -19,9 +25,10 @@ struct TicketsView: View {
                 brand.padding(.top, 8).padding(.bottom, 14)
                 if none {
                     empty
-                } else if store.listMode == .grid {
-                    wall
+                } else if (shown ?? store.listMode) == .grid {
+                    wall.opacity(veil).scaleEffect(0.97 + 0.03 * veil).transition(.identity)
                 } else {
+                  VStack(spacing: 0) {
                     // 가운데 티켓은 원래 크기의 80%로 두어 양옆 티켓이 보이게 한다. 짧은 화면에서는 한 화면에 들어오게 더 줄인다
                     let rest: CGFloat = 8 + 38 + 14 + 40 + 16 + 14 + 44 + 110
                     let fit = max(0.62, min(Self.peek, (geo.size.height - rest) / TicketRenderer.H))
@@ -33,6 +40,10 @@ struct TicketsView: View {
                     Spacer(minLength: 0)
                     // 아래 버튼 줄(높이 60, 아래 여백 10)이 덮는 자리에, 로고 아래 여백(14)만큼 더 비워 위아래로 보이는 간격을 맞춘다
                     Color.clear.frame(height: 70 + 14)
+                  }
+                  .opacity(settled ? veil : 0)
+                  .scaleEffect(0.97 + 0.03 * veil)
+                  .transition(.identity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -44,6 +55,14 @@ struct TicketsView: View {
             Task { await attach(item) }
         }
         .sheet(item: $sharing) { url in ShareSheet(items: [url]).presentationDetents([.medium, .large]) }
+        .onChange(of: store.listMode) { _, mode in
+            if shown == nil { shown = mode == .grid ? .carousel : .grid }
+            withAnimation(.easeOut(duration: 0.14)) { veil = 0 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                shown = store.listMode
+                withAnimation(Bezier.out.animation(0.32)) { veil = 1 }
+            }
+        }
         .onAppear { Motion.shared.start() }
         .onDisappear { Motion.shared.stop() }
     }
@@ -134,9 +153,13 @@ struct TicketsView: View {
             // 화면이 새로 그려질 때 scrollPosition의 첫 값은 무시되어 첫 장에 머문다(발권·보관 직후).
             // 배치가 끝난 다음 가운데 카드로 한 번 맞춘다
             .onAppear {
-                guard let id = app.carId else { return }
-                DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
+                guard let id = app.carId else { settled = true; return }
+                DispatchQueue.main.async {
+                    proxy.scrollTo(id, anchor: .center)
+                    DispatchQueue.main.async { settled = true }
+                }
             }
+            .onDisappear { settled = false }
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, max(0, (width - cardW) / 2), for: .scrollContent)
@@ -150,6 +173,8 @@ struct TicketsView: View {
             app.centerFrame = CGRect(x: r.midX - cardW / 2, y: r.minY, width: cardW, height: cardH)
         }
         .onScrollPhaseChange { _, phase in
+            // 자리를 잡으려고 코드로 옮기는 동안에는 버튼 줄을 건드리지 않는다
+            guard settled else { return }
             withAnimation(.easeOut(duration: phase == .idle ? 0.22 : 0.1)) { moving = phase != .idle }
         }
     }
@@ -171,6 +196,7 @@ struct TicketsView: View {
                 TicketCardView(flight: f, flip: store.flips[f.id], width: cardW)
             }
         }
+        .ticketShadow(cardW / TicketRenderer.W)
         // 가운데 카드는 기기를 기울인 쪽으로 기운다
         .rotation3DEffect(.degrees(tilt.x * 14), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
         .rotation3DEffect(.degrees(-tilt.y * 10), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
@@ -209,6 +235,7 @@ struct TicketsView: View {
                 ForEach(store.flights) { f in
                     GeometryReader { g in
                         TicketCardView(flight: f, flip: store.flips[f.id], width: g.size.width)
+                            .ticketShadow(g.size.width / TicketRenderer.W)
                     }
                     .aspectRatio(TicketRenderer.W / TicketRenderer.H, contentMode: .fit)
                     .contentShape(Rectangle())

@@ -66,6 +66,13 @@ extension View {
     func glassCircle(_ size: CGFloat = 60, dark: Bool = false) -> some View { modifier(GlassCircle(size: size, dark: dark)) }
 }
 
+extension View {
+    /// 티켓이 바닥에 드리우는 그림자. 어느 화면에서든 같은 그림자를 쓴다(k는 티켓 원래 크기 대비 배율)
+    func ticketShadow(_ k: CGFloat = 1) -> some View {
+        shadow(color: Color(hex: 0x0F1115, alpha: 0.18), radius: 18 * k, y: 12 * k)
+    }
+}
+
 /// 카드 위아래에 놓이는 작은 알약 버튼
 struct MiniButton: View {
     var title: String?

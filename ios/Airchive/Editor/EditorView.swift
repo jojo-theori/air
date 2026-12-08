@@ -4,7 +4,7 @@ import SwiftUI
 struct EditorView: View {
     enum Tab: Hashable { case info, look }
     enum Side: Hashable { case from, to }
-    enum Popup: Hashable { case depDate, depTime, arrDate, arrTime }
+    enum Popup: Hashable { case dep, arr }
 
     @Environment(AppModel.self) private var app
     @State private var tab: Tab = .info
@@ -12,6 +12,8 @@ struct EditorView: View {
     @State private var toText = ""
     @State private var popup: Popup?
     @FocusState private var focus: Side?
+    /// 공항 목록이 열려 있는 쪽. 목록을 넘기느라 자판이 내려가도 목록은 남는다
+    @State private var picking: Side?
     /// 비행시간 칸(0 시간, 1 분)
     @FocusState private var unitFocus: Int?
 
@@ -23,6 +25,7 @@ struct EditorView: View {
     }()
 
     var body: some View {
+      ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title).ui(26, 32, .bold, .ink).lineLimit(1).minimumScaleFactor(0.7)
@@ -56,8 +59,22 @@ struct EditorView: View {
         // 무작위로 채우면 입력 칸의 글자도 따라 바뀐다
         .onChange(of: app.draft.from.code) { _, v in if focus != .from { fromText = v } }
         .onChange(of: app.draft.to.code) { _, v in if focus != .to { toText = v } }
-        .onChange(of: focus) { _, v in if v != nil { close() } }
-        .onChange(of: unitFocus) { _, v in if v != nil { close() } }
+        .onChange(of: focus) { _, v in
+            guard let v else { return }
+            close()
+            withAnimation(Bezier.out.animation(0.3)) {
+                picking = v
+                // 목록이 자판 위에 다 보이도록 공항 칸을 화면 위로 올린다
+                page.scrollTo("route", anchor: .top)
+            }
+        }
+        .onChange(of: unitFocus) { _, v in if v != nil { close(); closeList() } }
+      }
+    }
+
+    private func closeList() {
+        guard picking != nil else { return }
+        withAnimation(Bezier.out.animation(0.26)) { picking = nil }
     }
 
     private var title: String {
@@ -76,6 +93,7 @@ struct EditorView: View {
     private func hideKeyboard() {
         focus = nil
         unitFocus = nil
+        closeList()
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
@@ -98,19 +116,17 @@ struct EditorView: View {
             }
         }
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                labeled("출발 공항", required: true) { airportField(.from) }
-                labeled("도착 공항", required: true) { airportField(.to) }
-            }
-            if let side = focus { suggestions(side) }
+            labeled("출발 \u{2192} 도착 공항", required: true) { route }
+            if let side = picking { suggestions(side).transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top))) }
         }
+        .id("route")
         if custom(.from) { customFields(.from) }
         if custom(.to) { customFields(.to) }
 
         labeled("출발 일시 (현지)", required: true) {
-            dateRow(f.dep, date: .depDate, time: .depTime, locked: false)
+            dateRow(f.dep, .dep, locked: false)
         }
-        if popup == .depDate || popup == .depTime { picker(for: .dep) }
+        if popup == .dep { picker(for: .dep) }
 
         VStack(alignment: .leading, spacing: 10) {
             PillSegment(items: [(ArrivalMode.dur, "비행시간"), (ArrivalMode.arr, "도착 일시 (현지)")],
@@ -126,8 +142,8 @@ struct EditorView: View {
             }
             .opacity(f.mode == .dur ? 1 : 0.45)
             .disabled(f.mode != .dur)
-            dateRow(f.arr, date: .arrDate, time: .arrTime, locked: f.mode != .arr)
-            if popup == .arrDate || popup == .arrTime { picker(for: .arr) }
+            dateRow(f.arr, .arr, locked: f.mode != .arr)
+            if popup == .arr { picker(for: .arr) }
         }
     }
 
@@ -180,23 +196,38 @@ struct EditorView: View {
         return code.count >= 3 && Airports.known(code) == nil
     }
 
-    private func airportField(_ side: Side) -> some View {
-        let text = side == .from ? $fromText : $toText
-        return HStack(spacing: 6) {
-            TextField("", text: text, prompt: Text(side == .from ? "ICN, 서울" : "JFK, 뉴욕").foregroundStyle(Color.placeholder))
-                .ui(16, 22, .medium, .ink)
+    /// 출발과 도착은 고르는 선택지가 아니라 차례가 있는 한 쌍이다. 한 칸 안에 화살표로 이어 적는다
+    private var route: some View {
+        HStack(spacing: 0) {
+            airportSide(.from)
+            Image(systemName: "arrow.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.muted)
+                .frame(width: 34)
+            airportSide(.to)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 64)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.field))
+    }
+
+    private func airportSide(_ side: Side) -> some View {
+        let text = side == .from ? $fromText : $toText, a = airport(side)
+        let note = !a.city.isEmpty && picking != side ? a.city : (side == .from ? "출발" : "도착")
+        return VStack(alignment: .leading, spacing: 1) {
+            TextField("", text: text, prompt: Text(side == .from ? "ICN" : "JFK").foregroundStyle(Color.placeholder))
+                .ui(18, 24, .bold, .ink)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .focused($focus, equals: side)
                 .submitLabel(.done)
                 .onChange(of: text.wrappedValue) { _, v in typed(side, v) }
-            if focus != side, !airport(side).city.isEmpty {
-                Text(airport(side).city).ui(13, 18, .regular, .muted).lineLimit(1)
-            }
+            Text(note).ui(12, 16, .regular, .muted).lineLimit(1)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.field))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // 칸 어디를 눌러도 입력이 시작된다
+        .contentShape(Rectangle())
+        .onTapGesture { focus = side }
     }
 
     private func typed(_ side: Side, _ raw: String) {
@@ -213,29 +244,37 @@ struct EditorView: View {
         }
     }
 
+    /// 아무것도 적지 않아도 모든 공항을 넘겨 볼 수 있다. 적으면 그만큼 좁혀진다
     private func suggestions(_ side: Side) -> some View {
         let found = Airports.find(side == .from ? fromText : toText)
-        return VStack(spacing: 0) {
-            ForEach(found, id: \.code) { a in
-                Button {
-                    if side == .from { fromText = a.code } else { toText = a.code }
-                    change { if side == .from { $0.from = a } else { $0.to = a } }
-                    focus = nil
-                } label: {
-                    HStack(spacing: 10) {
-                        Text(a.code).ui(15, 20, .bold, .ink).frame(width: 42, alignment: .leading)
-                        Text(a.place).ui(14, 20, .regular, .muted).lineLimit(1)
-                        Spacer(minLength: 0)
+        return ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(found, id: \.code) { a in
+                    Button {
+                        Haptics.tap()
+                        if side == .from { fromText = a.code } else { toText = a.code }
+                        change { if side == .from { $0.from = a } else { $0.to = a } }
+                        focus = nil
+                        closeList()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(a.code).ui(15, 20, .bold, .ink).frame(width: 42, alignment: .leading)
+                            Text(a.place).ui(14, 20, .regular, .muted).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.vertical, 4)
         }
-        .padding(.vertical, found.isEmpty ? 0 : 4)
+        .scrollIndicators(.hidden)
+        .frame(height: found.isEmpty ? 0 : min(CGFloat(found.count) * 44 + 8, 250))
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.field))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func customFields(_ side: Side) -> some View {
@@ -253,10 +292,11 @@ struct EditorView: View {
 
     // MARK: 날짜와 시각
 
-    private func dateRow(_ w: WallTime?, date: Popup, time: Popup, locked: Bool) -> some View {
+    /// 출발과 도착이 같은 줄, 같은 휠을 쓴다. 날짜 칸이든 시각 칸이든 누르면 같은 휠이 열린다
+    private func dateRow(_ w: WallTime?, _ which: Popup, locked: Bool) -> some View {
         HStack(spacing: 10) {
-            slot(w.map { "\($0.m)월 \($0.d)일 (\(TimeCalc.weekday($0)))" }, on: popup == date) { toggle(date) }
-            slot(w.map { "\(TimeCalc.pad($0.h)):\(TimeCalc.pad($0.mi))" }, on: popup == time) { toggle(time) }
+            slot(w.map { "\($0.m)월 \($0.d)일 (\(TimeCalc.weekday($0)))" }, on: popup == which) { toggle(which) }
+            slot(w.map { "\(TimeCalc.pad($0.h)):\(TimeCalc.pad($0.mi))" }, on: popup == which) { toggle(which) }
         }
         .opacity(locked ? 0.45 : 1)
         .disabled(locked)
@@ -267,6 +307,7 @@ struct EditorView: View {
             Text(text ?? "\u{2014}")
                 .ui(16, 22, .medium, text == nil ? .placeholder : .ink, tabular: true)
                 .lineLimit(1)
+                .contentTransition(.numericText())
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .frame(height: 50)
@@ -282,33 +323,12 @@ struct EditorView: View {
         withAnimation(Bezier.out.animation(0.32)) { popup = popup == p ? nil : p }
     }
 
-    private enum Which { case dep, arr }
-
-    private func picker(for which: Which) -> some View {
-        let w = which == .dep ? app.draft.dep : (app.draft.arr ?? app.draft.dep)
-        let comps = DateComponents(year: w.y, month: w.m, day: w.d, hour: w.h, minute: w.mi)
-        let value = Binding<Date>(get: { Self.utc.date(from: comps) ?? Date() }, set: { d in
-            let c = Self.utc.dateComponents([.year, .month, .day, .hour, .minute], from: d)
-            let next = WallTime(y: c.year ?? w.y, m: c.month ?? w.m, d: c.day ?? w.d, h: c.hour ?? w.h, mi: c.minute ?? w.mi)
-            change { if which == .dep { $0.dep = next } else { $0.arr = next } }
-        })
-        let isDate = popup == .depDate || popup == .arrDate
-        return Group {
-            if isDate {
-                DatePicker("", selection: value, displayedComponents: .date).datePickerStyle(.graphical)
-            } else {
-                DatePicker("", selection: value, displayedComponents: .hourAndMinute).datePickerStyle(.wheel).frame(height: 150)
-            }
-        }
-        .labelsHidden()
-        .tint(Color.ink)
-        .environment(\.timeZone, Self.utc.timeZone)
-        .environment(\.calendar, Self.utc)
-        .environment(\.locale, Locale(identifier: "ko_KR"))
-        .padding(.horizontal, isDate ? 10 : 0)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.field))
-        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+    /// 휠을 돌리는 동안 값이 바로바로 바뀌어, 비행시간과 도착 일시가 손을 떼기 전에 따라온다
+    private func picker(for which: Popup) -> some View {
+        WheelDateTime(value: Binding(
+            get: { which == .dep ? app.draft.dep : (app.draft.arr ?? app.draft.dep) },
+            set: { next in change { if which == .dep { $0.dep = next } else { $0.arr = next } } }))
+            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
     }
 
     // MARK: 꾸미기

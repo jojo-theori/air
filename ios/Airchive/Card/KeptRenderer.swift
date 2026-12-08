@@ -2,6 +2,13 @@ import UIKit
 
 /// 보관한 티켓: 다녀온 뒤 남은 위 조각만 온전한 티켓 자리의 가운데에 놓는다.
 /// 사진을 붙였으면 조각 뒷면에 클립으로 끼워 둔다. 앞면은 조각만 보이고, 뒤집으면 사진이 보인다
+/// 보관한 티켓을 이루는 겹. 사진을 끼우는 동안에는 겹마다 따로 그려 따로 움직인다
+struct KeptParts: OptionSet, Hashable {
+    let rawValue: Int
+    static let stub = KeptParts(rawValue: 1), photo = KeptParts(rawValue: 2), wire = KeptParts(rawValue: 4)
+    static let all: KeptParts = [.stub, .photo, .wire]
+}
+
 enum KeptRenderer {
     static let photoDrop: CGFloat = 16
     static let clipEdge: CGFloat = 12
@@ -92,8 +99,9 @@ enum KeptRenderer {
         g.scaleBy(x: -1, y: 1)
     }
 
-    static func drawFront(_ g: CGContext, _ f: Flight) {
-        guard let p = f.photo else { stub(g, f, blank: false); return }
+    static func drawFront(_ g: CGContext, _ f: Flight, parts: KeptParts = .all) {
+        guard let p = f.photo else { if parts.contains(.stub) { stub(g, f, blank: false) }; return }
+        if parts.contains(.photo) {
         // 조각 아래에 깔리는 사진 뒷면
         g.saveGState()
         mirror(g)
@@ -103,12 +111,16 @@ enum KeptRenderer {
         g.setFillColor(UIColor(hex: 0xF6F5F2).cgColor)
         g.fillPath()
         g.restoreGState()
+        }
+        if parts.contains(.stub) {
         g.saveGState()
         g.setShadow(offset: CGSize(width: 0, height: 2), blur: 4.8, color: UIColor(hex: 0x0F1115, alpha: 0.2).cgColor)
         g.beginTransparencyLayer(auxiliaryInfo: nil)
         stub(g, f, blank: false)
         g.endTransparencyLayer()
         g.restoreGState()
+        }
+        guard parts.contains(.wire) else { return }
         // 앞에서는 바깥 고리(양옆 바깥 다리와 아래 굽이)가 종이 뒤로 들어간다
         g.saveGState()
         mirror(g)
@@ -119,14 +131,17 @@ enum KeptRenderer {
         g.restoreGState()
     }
 
-    static func drawBack(_ g: CGContext, _ f: Flight, photo: UIImage?) {
-        guard let p = f.photo else { stub(g, f, blank: true); return }
+    static func drawBack(_ g: CGContext, _ f: Flight, photo: UIImage?, parts: KeptParts = .all) {
+        guard let p = f.photo else { if parts.contains(.stub) { stub(g, f, blank: true) }; return }
+        if parts.contains(.stub) {
         g.saveGState()
         g.setShadow(offset: CGSize(width: 0, height: 2), blur: 4.8, color: UIColor(hex: 0x0F1115, alpha: 0.2).cgColor)
         g.beginTransparencyLayer(auxiliaryInfo: nil)
         stub(g, f, blank: true)
         g.endTransparencyLayer()
         g.restoreGState()
+        }
+        if parts.contains(.photo) {
         // 흰 테두리를 두른 사진
         g.saveGState()
         atPhoto(g, p)
@@ -150,6 +165,8 @@ enum KeptRenderer {
             g.restoreGState()
         }
         g.restoreGState()
+        }
+        guard parts.contains(.wire) else { return }
         // 뒤에서는 안쪽 고리가 종이 뒤로 들어간다
         wire(g, p, hide: [CGRect(x: -6.1, y: -5, width: 11.2, height: 60.6)])
     }

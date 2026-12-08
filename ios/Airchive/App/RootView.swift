@@ -247,7 +247,7 @@ struct HopOverlay: View {
             .frame(width: r.width, height: r.height)
             // 불을 끈 기내에서는 티켓도 어둑하다
             .colorMultiply(Color(white: spot == .sim && app.store.lightsOff ? 0.72 : 1))
-            .shadow(color: Color(hex: 0x0F1115, alpha: spot == .title ? 0 : 0.18), radius: 18, y: 12)
+            .ticketShadow(r.width / TicketRenderer.W)
             .opacity(spot == .title ? 0 : 1)
             .position(x: r.midX, y: r.midY)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -317,7 +317,7 @@ struct PrintOverlay: View {
                 Image(uiImage: TicketRenderer.image(flight, .front))
                     .resizable()
                     .frame(width: w, height: h)
-                    .shadow(color: Color(hex: 0x0F1115, alpha: 0.18), radius: 18, y: 12)
+                    .ticketShadow(w / TicketRenderer.W)
                     .offset(x: target.minX, y: y)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     // 종이는 아일랜드 아래 끝 선 아래로만 보인다. 가림막을 티켓 크기로 잡으면 내려앉는 티켓의 아래, 오른쪽, 그림자가 잘리므로 화면 전체로 잡는다
