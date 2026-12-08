@@ -33,6 +33,8 @@ final class AppModel {
     var hidden: Set<String> = []
     /// 캐러셀 가운데 카드가 놓인 자리(화면 좌표)
     var centerFrame: CGRect = .zero
+    /// 내 티켓 화면의 로고 자리. 여는 장면의 로고가 이 자리로 온다
+    var brandFrame: CGRect = .zero
     /// 비행 화면에서 티켓이 놓인 자리(화면 좌표)
     var simFrame: CGRect = .zero
     /// 화면을 건너가는 중인 티켓. 건너가는 동안 양쪽 화면의 그 티켓은 감춰 둔다

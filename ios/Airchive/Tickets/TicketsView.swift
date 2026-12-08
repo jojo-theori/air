@@ -70,13 +70,7 @@ struct TicketsView: View {
     // MARK: 머리
 
     private var brand: some View {
-        HStack(spacing: 10) {
-            PlaneShape(angle: .degrees(-45), scale: 1.15)
-                .fill(Color.white)
-                .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.ink))
-            Text("Airchive").ui(32, 38, .bold, .ink).tracking(-1.7)
-        }
+        BrandMark().onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { app.brandFrame = $0 }
     }
 
     private var empty: some View {

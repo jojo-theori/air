@@ -3,6 +3,8 @@ import SwiftUI
 /// 화면 셋(내 티켓, 편집, 시뮬레이터)과 그 위에 늘 떠 있는 아래 버튼 줄
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    /// 앱을 처음 열 때만 보이는 여는 장면
+    @State private var splash = true
 
     var body: some View {
         let night = app.screen == .sim && app.store.lightsOff
@@ -44,11 +46,17 @@ struct RootView: View {
                 }
                 .zIndex(10)
             }
+            if splash {
+                SplashOverlay { splash = false }
+                    .allowsHitTesting(false)
+                    .transition(.identity)
+                    .zIndex(20)
+            }
         }
         .animation(.easeOut(duration: 0.18), value: app.confirm?.id)
         // 발권구가 아일랜드에서 양옆으로 넓어지면 상태 막대의 시계와 배터리 위로 겹친다.
         // 상태 막대는 앱보다 위층이라 덮을 수 없으므로, 시스템 아일랜드가 넓어질 때처럼 잠시 숨긴다
-        .statusBarHidden(app.printing != nil)
+        .statusBarHidden(app.printing != nil || splash)
         // 불을 끄면 상태 막대의 글자도 밝아진다
         .preferredColorScheme(night ? .dark : .light)
     }

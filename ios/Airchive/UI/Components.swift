@@ -183,3 +183,10 @@ struct ShareSheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
+
+/// 이름 글씨
+struct BrandMark: View {
+    var body: some View {
+        Text("Airchive").ui(32, 38, .bold, .ink).tracking(-1.7)
+    }
+}
