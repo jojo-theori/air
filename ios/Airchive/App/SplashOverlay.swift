@@ -20,7 +20,8 @@ struct SplashOverlay: View {
             let rest = CGRect(x: (geo.size.width - w) / 2, y: (geo.size.height - h) / 2 - 20, width: w, height: h)
             let island = DynamicIsland.frame(screenWidth: geo.size.width, safeTop: PrintOverlay.safeTop)
             let slotY = island?.maxY ?? 0
-            let y = slotY - h + (rest.minY - slotY + h) * out
+            // 나오기 전에는 가림막 선에 티켓 끝이 비치지 않게 조금 더 올려 둔다
+            let y = slotY - h - 4 + (rest.minY - slotY + h + 4) * out
             // 화면 모서리와 절취 홈까지 다 덮을 만큼 키운다
             let fill = max(geo.size.width / w, geo.size.height / h) * 1.6
             let home = app.brandFrame.width > 0 ? CGPoint(x: app.brandFrame.midX, y: app.brandFrame.midY)
